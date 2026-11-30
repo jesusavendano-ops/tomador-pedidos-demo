@@ -1922,3 +1922,71 @@ body:has(.earn-card) .demo-fab { display: none; }
   background: var(--navy);
   color: #fff;
 }
+
+/* =========================================================
+   Mejoras Auditoría UX (Nielsen)
+   ========================================================= */
+.search-clear {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+.search-clear:active { background: var(--surface-3); }
+
+.field.has-err input {
+  border-color: var(--bad);
+  background: #fff8f8;
+}
+.field-err {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bad-ink);
+}
+
+.confirm-lines {
+  list-style: none;
+  margin: 8px 0 6px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.confirm-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.confirm-lines li b {
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.confirm-lines li small {
+  color: var(--money);
+  font-weight: 800;
+}
+
+.cart-out-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cart-out-clear {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bad-ink);
+  text-decoration: underline;
+}

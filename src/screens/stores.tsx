@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Camera, CheckCircle2, MapPin, PlusCircle, Search, ShoppingCart, Store } from 'lucide-react'
+import { Camera, CheckCircle2, MapPin, PlusCircle, Search, ShoppingCart, Store, X } from 'lucide-react'
 import { priceFor, productById, SELLER, type Commerce } from '../data'
 import {
   Banner,
@@ -95,6 +95,16 @@ export function StorePickerScreen() {
             placeholder={t.pickStorePh}
             aria-label={t.pickStorePh}
           />
+          {q && (
+            <button
+              type="button"
+              className="search-clear"
+              onClick={() => setQ('')}
+              aria-label="Limpiar búsqueda"
+            >
+              <X size={16} />
+            </button>
+          )}
         </label>
 
         {query ? (
@@ -268,7 +278,7 @@ export function StorePickerScreen() {
 
 /* ---------- Dar de alta nuevo comercio ---------- */
 export function NewStoreScreen() {
-  const { t, comercios, go, replace, createNewCommerce, setActiveCommerceId, showToast } = useApp()
+  const { t, comercios, go, back, replace, createNewCommerce, setActiveCommerceId, showToast } = useApp()
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [ruc, setRuc] = useState('')
   const [dv, setDv] = useState('')
@@ -281,10 +291,22 @@ export function NewStoreScreen() {
   const [contacto, setContacto] = useState('')
   const [wa, setWa] = useState('')
   const [foto, setFoto] = useState(false)
+  const [errs, setErrs] = useState<Record<string, string>>({})
+
+  const clearErr = (k: string) =>
+    setErrs(prev => {
+      if (!prev[k]) return prev
+      const next = { ...prev }
+      delete next[k]
+      return next
+    })
 
   const checkRuc = () => {
-    if (!ruc.trim() || !dv.trim()) {
-      showToast('Escribe el RUC y el DV.')
+    const nextErrs: Record<string, string> = {}
+    if (!ruc.trim()) nextErrs.ruc = 'Escribe el RUC'
+    if (!dv.trim()) nextErrs.dv = 'Falta DV'
+    if (Object.keys(nextErrs).length > 0) {
+      setErrs(nextErrs)
       return
     }
     const found = comercios.find(c => c.ruc === ruc.trim() && c.dv === dv.trim())
@@ -298,7 +320,11 @@ export function NewStoreScreen() {
 
   return (
     <div className="screen">
-      <Header showBack title={t.newStoreTitle} />
+      <Header
+        showBack
+        onBack={() => (step > 0 ? setStep((step - 1) as 0 | 1) : back())}
+        title={t.newStoreTitle}
+      />
       <main className="body">
         <Steps labels={[t.stepRuc, t.stepData, t.stepPhoto]} current={step} />
 
@@ -309,17 +335,29 @@ export function NewStoreScreen() {
               {t.rucSub}
             </p>
             <div className="field-row2">
-              <label className="field">
+              <label className={`field${errs.ruc ? ' has-err' : ''}`}>
                 <span>{t.rucLabel}</span>
                 <input
                   value={ruc}
-                  onChange={e => setRuc(e.target.value)}
+                  onChange={e => {
+                    setRuc(e.target.value)
+                    clearErr('ruc')
+                  }}
                   placeholder="Ej. 8-301-7782"
                 />
+                {errs.ruc && <span className="field-err">{errs.ruc}</span>}
               </label>
-              <label className="field">
+              <label className={`field${errs.dv ? ' has-err' : ''}`}>
                 <span>{t.dvLabel}</span>
-                <input value={dv} onChange={e => setDv(e.target.value)} placeholder="51" />
+                <input
+                  value={dv}
+                  onChange={e => {
+                    setDv(e.target.value)
+                    clearErr('dv')
+                  }}
+                  placeholder="51"
+                />
+                {errs.dv && <span className="field-err">{errs.dv}</span>}
               </label>
             </div>
             <Button onClick={checkRuc}>{t.verifyRuc}</Button>
@@ -367,9 +405,17 @@ export function NewStoreScreen() {
           <section className="form-card">
             <Banner tone="ok">{t.noRucMatch}</Banner>
             <h3>{t.dataTitle}</h3>
-            <label className="field">
+            <label className={`field${errs.nombre ? ' has-err' : ''}`}>
               <span>{t.signNameLabel}</span>
-              <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej. Minisúper La Fe" />
+              <input
+                value={nombre}
+                onChange={e => {
+                  setNombre(e.target.value)
+                  clearErr('nombre')
+                }}
+                placeholder="Ej. Minisúper La Fe"
+              />
+              {errs.nombre && <span className="field-err">{errs.nombre}</span>}
             </label>
             <label className="field">
               <span>{t.legalNameLabel}</span>
@@ -393,18 +439,39 @@ export function NewStoreScreen() {
               <span>{t.cityLabel}</span>
               <input value={ciudad} onChange={e => setCiudad(e.target.value)} />
             </label>
-            <label className="field">
+            <label className={`field${errs.contacto ? ' has-err' : ''}`}>
               <span>{t.buyerNameLabel}</span>
-              <input value={contacto} onChange={e => setContacto(e.target.value)} placeholder="Ej. María Chen" />
+              <input
+                value={contacto}
+                onChange={e => {
+                  setContacto(e.target.value)
+                  clearErr('contacto')
+                }}
+                placeholder="Ej. María Chen"
+              />
+              {errs.contacto && <span className="field-err">{errs.contacto}</span>}
             </label>
-            <label className="field">
+            <label className={`field${errs.wa ? ' has-err' : ''}`}>
               <span>{t.whatsappLabel}</span>
-              <input inputMode="tel" value={wa} onChange={e => setWa(e.target.value)} placeholder="+507 6000-0000" />
+              <input
+                inputMode="tel"
+                value={wa}
+                onChange={e => {
+                  setWa(e.target.value)
+                  clearErr('wa')
+                }}
+                placeholder="+507 6000-0000"
+              />
+              {errs.wa && <span className="field-err">{errs.wa}</span>}
             </label>
             <Button
               onClick={() => {
-                if (!nombre.trim() || !contacto.trim() || !wa.trim()) {
-                  showToast(t.missingStoreFields)
+                const nextErrs: Record<string, string> = {}
+                if (!nombre.trim()) nextErrs.nombre = 'Escribe el nombre del letrero'
+                if (!contacto.trim()) nextErrs.contacto = 'Escribe quién compra'
+                if (!wa.trim()) nextErrs.wa = 'Escribe el número de WhatsApp'
+                if (Object.keys(nextErrs).length > 0) {
+                  setErrs(nextErrs)
                   return
                 }
                 setStep(2)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ChevronRight, FileText, Gift, Heart, Minus, Plus, Search, ShoppingCart } from 'lucide-react'
+import { ChevronRight, FileText, Gift, Heart, Minus, Plus, Search, ShoppingCart, X } from 'lucide-react'
 import { priceFor, productById, PRODUCTS, SELLER, type Product } from '../data'
-import { Button, DistIcon, Empty, Header, PromoIcon, Sheet } from '../components/ui'
+import { Banner, Button, DistIcon, Empty, Header, PromoIcon, Sheet } from '../components/ui'
 import { useApp } from '../store'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -326,6 +326,16 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
               placeholder={t.searchInDist(SELLER.distName)}
               aria-label={t.searchInDist(SELLER.distName)}
             />
+            {q && (
+              <button
+                type="button"
+                className="search-clear"
+                onClick={() => setQ('')}
+                aria-label="Limpiar búsqueda"
+              >
+                <X size={16} />
+              </button>
+            )}
           </label>
           <div className="chips four">
             {chips.map(([k, l, isFav]) => (
@@ -386,7 +396,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
   const add = () => {
     const prev = inCart
     setCartQty(commerceId, id, qty)
-    showToast(t.tAdded, { label: t.undo, run: () => setCartQty(commerceId, id, prev) })
+    showToast(qty > 0 ? t.tAdded : t.tRemoved, { label: t.undo, run: () => setCartQty(commerceId, id, prev) })
     back()
   }
 
@@ -434,9 +444,18 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
           </div>
         </section>
 
+        {inCart > 0 && (
+          <Banner tone="info">
+            Ya tienes <b>{inCart}</b> {inCart === 1 ? 'unidad' : 'unidades'} en tu carrito.
+          </Banner>
+        )}
         <PromoShortcuts p={p} qty={qty} onPick={setQty} />
         <div className="stepper big">
-          <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))} aria-label="−">
+          <button
+            type="button"
+            onClick={() => setQty(q => Math.max(inCart > 0 ? 0 : 1, q - 1))}
+            aria-label="−"
+          >
             <Minus size={22} />
           </button>
           <div>
@@ -465,7 +484,9 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
       )}
       <footer className="foot">
         <Button onClick={add}>
-          {inCart ? t.updateCart : t.addToCart} · {money(pr.total)}
+          {qty === 0
+            ? t.removeFromCart
+            : `${inCart ? t.updateCart : t.addToCart} · ${money(pr.total)}`}
         </Button>
       </footer>
     </div>

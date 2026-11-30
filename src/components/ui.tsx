@@ -60,10 +60,12 @@ export function Button({
 export function Header({
   title,
   showBack,
+  onBack,
   right,
 }: {
   title?: ReactNode
   showBack?: boolean
+  onBack?: () => void
   right?: ReactNode
 }) {
   const { t, back, lang, setLang, go, notices } = useApp()
@@ -71,7 +73,7 @@ export function Header({
   return (
     <header className="hd">
       {showBack ? (
-        <button type="button" className="icon-btn" onClick={back} aria-label={t.back}>
+        <button type="button" className="icon-btn" onClick={onBack ?? back} aria-label={t.back}>
           <ArrowLeft size={22} />
         </button>
       ) : (

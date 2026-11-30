@@ -77,6 +77,21 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
                 <b className="sum-target">{t.productsCount(String(inLines.length))}</b>
               </div>
             </div>
+            <ul className="confirm-lines">
+              {inLines.map(l => {
+                const p = productById(l.productId)
+                const pr = priceFor(p, l.qty)
+                return (
+                  <li key={l.productId}>
+                    <span>
+                      {l.qty} × {p.name}
+                      {pr.free > 0 && <small> (+{pr.free} gratis)</small>}
+                    </span>
+                    <b>{money(pr.total)}</b>
+                  </li>
+                )
+              })}
+            </ul>
             <div className="sum-l sum-big">
               <span>{t.youPay}</span>
               <b>{money(total)}</b>
@@ -156,11 +171,8 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
                         <div className="stepper">
                           <button
                             type="button"
-                            onClick={() =>
-                              l.qty > 1
-                                ? setCartQty(commerceId, l.productId, l.qty - 1)
-                                : remove(l.productId, l.qty)
-                            }
+                            disabled={l.qty <= 1}
+                            onClick={() => setCartQty(commerceId, l.productId, l.qty - 1)}
                             aria-label="−"
                           >
                             <Minus size={18} />
@@ -190,9 +202,21 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
 
             {outLines.length > 0 && (
               <div className="cart-out">
-                <h3>
-                  <AlertTriangle size={16} /> {t.mktOutGroup}
-                </h3>
+                <div className="cart-out-hd">
+                  <h3>
+                    <AlertTriangle size={16} /> {t.mktOutGroup}
+                  </h3>
+                  <button
+                    type="button"
+                    className="cart-out-clear"
+                    onClick={() => {
+                      outLines.forEach(l => setCartQty(commerceId, l.productId, 0))
+                      showToast('Agotados quitados del carrito')
+                    }}
+                  >
+                    Quitar agotados
+                  </button>
+                </div>
                 <p>{t.mktOutGroupB}</p>
                 {outLines.map(l => {
                   const p = productById(l.productId)
@@ -236,7 +260,13 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
           >
             {t.sendOrderBtn(money(total))}
           </Button>
-          <p className="note center">{t.payOnDelivery}</p>
+          <p className="note center">
+            {c.estado === 'propuesto'
+              ? `Esperando aprobación de ${SELLER.distName} para poder enviar`
+              : !demo.online
+                ? t.offlineB
+                : t.payOnDelivery}
+          </p>
         </footer>
       )}
     </div>
@@ -286,7 +316,7 @@ export function OrdersScreen() {
                       go({ name: 'cart', commerceId: cid })
                     }}
                   >
-                    {t.reviewAndSend}
+                    {c.estado === 'propuesto' ? t.seeCart : t.reviewAndSend}
                   </Button>
                 </div>
               )
