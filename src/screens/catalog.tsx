@@ -1,0 +1,473 @@
+import { useState } from 'react'
+import { ChevronRight, FileText, Gift, Heart, Minus, Plus, Search, ShoppingCart } from 'lucide-react'
+import { priceFor, productById, PRODUCTS, SELLER, type Product } from '../data'
+import { Button, DistIcon, Empty, Header, PromoIcon, Sheet } from '../components/ui'
+import { useApp } from '../store'
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+type Chip = 'all' | 'gift' | 'deal' | 'fav'
+
+const norm = (x: string) =>
+  x
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+
+/* Franja superior "Armando para" */
+export function ArmandoStrip({ commerceId }: { commerceId: string }) {
+  const { t, commerceById, go } = useApp()
+  const c = commerceById(commerceId)
+  if (!c) return null
+  return (
+    <div className="armando-strip">
+      <div className="lrow-tx">
+        <small>{t.buildingFor}</small>
+        <b>{c.nombre}</b>
+        <div className="armando-sub">
+          <span>
+            {c.flux} · {c.codigoDist}
+          </span>
+          <button
+            type="button"
+            className="armando-link"
+            onClick={() => go({ name: 'report', commerceId: c.id })}
+          >
+            {t.somethingWrong}
+          </button>
+        </div>
+      </div>
+      <button type="button" className="armando-change" onClick={() => go({ name: 'pick' })}>
+        {t.changeStore}
+      </button>
+    </div>
+  )
+}
+
+function PromoImage({ p }: { p: Product }) {
+  return (
+    <div className="promo-img">
+      {p.img ? (
+        <img src={p.img} alt={p.name} />
+      ) : (
+        <span className="p-noimg big">{p.brand.slice(0, 2).toUpperCase()}</span>
+      )}
+    </div>
+  )
+}
+
+function PromoShortcuts({
+  p,
+  qty,
+  onPick,
+}: {
+  p: Product
+  qty: number
+  onPick: (q: number) => void
+}) {
+  const { t } = useApp()
+  if (p.tiers.length === 0) return null
+  const base = p.tiers[0]
+  return (
+    <div className="qsc-wrap">
+      <p className="qsc-label">
+        <Gift size={14} aria-hidden /> {t.promoVolTitle}
+      </p>
+      <div className="qsc" aria-label={t.conditions}>
+        {[1, 2, 3].map(k => {
+          const n = base.buy * k
+          const f = base.free * k
+          return (
+            <button
+              type="button"
+              key={n}
+              className={qty === n ? 'on' : ''}
+              onClick={() => onPick(n)}
+            >
+              <span className="qsc-buy">{t.promoBuyLabel(String(n))}</span>
+              <span className="qsc-gift">
+                <Gift size={12} aria-hidden /> {t.freeTag(String(f))}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function PromoRewardBox({ p, qty }: { p: Product; qty: number }) {
+  const { t } = useApp()
+  if (p.tiers.length === 0) return null
+  const pr = priceFor(p, qty)
+  const base = p.tiers[0]
+  if (pr.free > 0) {
+    return (
+      <div className="promo-reward is-ok" role="status">
+        <Gift size={18} aria-hidden />
+        <div>
+          <b>{t.promoGotFree(String(pr.free))}</b>
+          <span>{t.promoPayReceive(String(qty), String(pr.receive))}</span>
+        </div>
+      </div>
+    )
+  }
+  const missingQty = Math.max(1, base.buy - qty)
+  return (
+    <div className="promo-reward is-pending" role="status">
+      <Gift size={18} aria-hidden />
+      <div>
+        <b>{t.promoNeedMore(String(missingQty), String(base.free))}</b>
+      </div>
+    </div>
+  )
+}
+
+function PromoCard({
+  p,
+  commerceId,
+  onQuick,
+}: {
+  p: Product
+  commerceId: string
+  onQuick: (id: string) => void
+}) {
+  const { t, money, go, favorites, toggleFavorite, carts, showToast } = useApp()
+  const fav = favorites.includes(p.id)
+  const inCartQty = (carts[commerceId] ?? []).find(l => l.productId === p.id)?.qty ?? 0
+  const base = p.tiers[0]
+
+  return (
+    <article className={`promo-card${p.out ? ' is-out' : ''}`}>
+      <div className="pc-media">
+        <button
+          type="button"
+          className="pc-open"
+          onClick={() => !p.out && go({ name: 'product', commerceId, id: p.id })}
+          disabled={p.out}
+          aria-label={p.name}
+        >
+          <PromoImage p={p} />
+        </button>
+        <button
+          type="button"
+          className={`fav-btn${fav ? ' on' : ''}`}
+          aria-label={t.mktFavs}
+          onClick={e => {
+            e.stopPropagation()
+            toggleFavorite(p.id)
+            showToast(fav ? t.mktFavRemoved : t.mktFavSaved)
+          }}
+        >
+          <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        className="pc-info"
+        onClick={() => !p.out && go({ name: 'product', commerceId, id: p.id })}
+        disabled={p.out}
+      >
+        <b>
+          {p.isNew && !p.out && <span className="tag new inline-new">{t.mktNew}</span>}
+          {p.name}
+        </b>
+        <span className="pc-size">{p.size}</span>
+      </button>
+
+      {p.out ? (
+        <span className="tag out">{t.out}</span>
+      ) : (
+        <>
+          {base && (
+            <span className="gift-seal">
+              <Gift size={13} aria-hidden /> {t.giftSeal(String(base.buy), String(base.free))}
+            </span>
+          )}
+          <div className="pc-foot">
+            <span className={`pc-price${base || p.deal < p.regular ? ' deal' : ''}`}>
+              {money(p.deal)}
+              {p.deal < p.regular && <s>{money(p.regular)}</s>}
+            </span>
+            <button
+              type="button"
+              className={`pc-add${inCartQty > 0 ? ' in' : ''}`}
+              onClick={() => onQuick(p.id)}
+              aria-label={t.addToCart}
+            >
+              {inCartQty > 0 ? inCartQty : <Plus size={20} />}
+            </button>
+          </div>
+        </>
+      )}
+    </article>
+  )
+}
+
+function QuickSheet({
+  commerceId,
+  id,
+  onClose,
+}: {
+  commerceId: string
+  id: string
+  onClose: () => void
+}) {
+  const p = productById(id)
+  const { t, money, carts, setCartQty, showToast } = useApp()
+  const existing = (carts[commerceId] ?? []).find(l => l.productId === id)?.qty ?? 0
+  const [qty, setQty] = useState(existing || p.tiers[0]?.buy || 1)
+  const pr = priceFor(p, qty)
+
+  const confirm = () => {
+    setCartQty(commerceId, id, qty)
+    showToast(qty > 0 ? t.tAdded : t.tRemoved)
+    onClose()
+  }
+
+  return (
+    <Sheet title={p.name} onClose={onClose}>
+      <div className="quick-head">
+        <PromoIcon p={p} size={52} />
+        <div>
+          <b>{p.name}</b>
+          <span>{p.size}</span>
+        </div>
+      </div>
+      <PromoShortcuts p={p} qty={qty} onPick={setQty} />
+      <div className="stepper big">
+        <button type="button" onClick={() => setQty(q => Math.max(0, q - 1))} aria-label="−">
+          <Minus size={22} />
+        </button>
+        <div>
+          <output>{qty}</output>
+          <small>{t.howMany}</small>
+        </div>
+        <button type="button" onClick={() => setQty(q => Math.min(99, q + 1))} aria-label="+">
+          <Plus size={22} />
+        </button>
+      </div>
+      <section className="summary">
+        <div className="sum-l sum-big">
+          <span>{t.youPay}</span>
+          <b>{money(pr.total)}</b>
+        </div>
+      </section>
+      <PromoRewardBox p={p} qty={qty} />
+      <Button onClick={confirm}>
+        {qty > 0 ? `${t.addToCart} · ${money(pr.total)}` : t.removeFromCart}
+      </Button>
+    </Sheet>
+  )
+}
+
+/* ---------- Catálogo de AF CSA para el comercio seleccionado ---------- */
+export function CatalogScreen({ commerceId }: { commerceId: string }) {
+  const { t, money, carts, favorites, go } = useApp()
+  const [q, setQ] = useState('')
+  const [chip, setChip] = useState<Chip>('all')
+  const [quick, setQuick] = useState<string | null>(null)
+
+  const query = norm(q.trim())
+  const list = PRODUCTS.filter(
+    p => !query || norm(`${p.name} ${p.brand} ${p.size}`).includes(query)
+  )
+    .filter(
+      p =>
+        chip === 'all' ||
+        (chip === 'gift' && p.tiers.length > 0) ||
+        (chip === 'deal' && p.deal < p.regular) ||
+        (chip === 'fav' && favorites.includes(p.id))
+    )
+    .sort((a, b) => Number(!!a.out) - Number(!!b.out))
+
+  const lines = (carts[commerceId] ?? []).filter(l => !productById(l.productId).out)
+  const total = r2(
+    lines.reduce((s, l) => s + priceFor(productById(l.productId), l.qty).total, 0)
+  )
+
+  const chips: [Chip, string, boolean?][] = [
+    ['all', t.allDist],
+    ['gift', t.mktOffer],
+    ['deal', t.mktDeal],
+    ['fav', t.mktFavs, true],
+  ]
+
+  return (
+    <div className="screen">
+      <Header
+        showBack
+        title={
+          <span className="hd-prod">
+            <DistIcon size={22} />
+            {SELLER.distName}
+          </span>
+        }
+        right={
+          <button
+            type="button"
+            className="icon-btn ped-btn"
+            onClick={() => go({ name: 'cart', commerceId })}
+            aria-label={t.seeCart}
+          >
+            <ShoppingCart size={22} />
+            {lines.length > 0 && <span className="dot-count">{lines.length}</span>}
+          </button>
+        }
+      />
+      <main className={`body market${total > 0 ? ' has-pbar' : ''}`}>
+        <div className="main-col">
+          <ArmandoStrip commerceId={commerceId} />
+          <label className="search">
+            <Search size={18} aria-hidden />
+            <input
+              value={q}
+              onChange={e => setQ(e.target.value)}
+              placeholder={t.searchInDist(SELLER.distName)}
+              aria-label={t.searchInDist(SELLER.distName)}
+            />
+          </label>
+          <div className="chips four">
+            {chips.map(([k, l, isFav]) => (
+              <button
+                type="button"
+                key={k}
+                className={`${chip === k ? 'on' : ''}${isFav ? ' cf' : ''}`}
+                aria-pressed={chip === k}
+                onClick={() => setChip(k)}
+              >
+                {isFav && <Heart size={16} fill={chip === k ? 'currentColor' : 'none'} />}
+                <span>{l}</span>
+              </button>
+            ))}
+          </div>
+          {list.length > 0 ? (
+            <div className="promo-cards">
+              {list.map(p => (
+                <PromoCard key={p.id} p={p} commerceId={commerceId} onQuick={setQuick} />
+              ))}
+            </div>
+          ) : chip === 'fav' && !query ? (
+            <p className="note center">{t.mktFavEmpty}</p>
+          ) : (
+            <Empty icon={<Search size={26} />} title="Sin resultados">
+              Prueba con otro término de búsqueda.
+            </Empty>
+          )}
+        </div>
+      </main>
+      {total > 0 && (
+        <div className="pbar">
+          <div className="min-row">
+            <span>{t.productsCount(String(lines.length))}</span>
+            <span>{money(total)}</span>
+          </div>
+          <Button onClick={() => go({ name: 'cart', commerceId })}>
+            {t.seeCart} · {money(total)}
+          </Button>
+        </div>
+      )}
+      {quick && <QuickSheet commerceId={commerceId} id={quick} onClose={() => setQuick(null)} />}
+    </div>
+  )
+}
+
+/* ---------- Ficha de producto ---------- */
+export function ProductScreen({ commerceId, id }: { commerceId: string; id: string }) {
+  const { t, money, carts, setCartQty, back, showToast, favorites, toggleFavorite } = useApp()
+  const p = productById(id)
+  const fav = favorites.includes(p.id)
+  const inCart = (carts[commerceId] ?? []).find(l => l.productId === id)?.qty ?? 0
+  const [qty, setQty] = useState(inCart || p.tiers[0]?.buy || 1)
+  const [terms, setTerms] = useState(false)
+  const pr = priceFor(p, qty)
+  const base = p.tiers[0]
+
+  const add = () => {
+    const prev = inCart
+    setCartQty(commerceId, id, qty)
+    showToast(t.tAdded, { label: t.undo, run: () => setCartQty(commerceId, id, prev) })
+    back()
+  }
+
+  return (
+    <div className="screen">
+      <Header
+        showBack
+        title={
+          <span className="hd-prod">
+            <DistIcon size={22} />
+            {SELLER.distName}
+          </span>
+        }
+      />
+      <main className="body promo-body">
+        <div className="promo-hero compact">
+          <PromoImage p={p} />
+          <button
+            type="button"
+            className={`fav-btn${fav ? ' on' : ''}`}
+            aria-label={t.mktFavs}
+            onClick={() => {
+              toggleFavorite(p.id)
+              showToast(fav ? t.mktFavRemoved : t.mktFavSaved)
+            }}
+          >
+            <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+
+        <section className="promo-head compact">
+          <div className="promo-title">
+            <h1 className="q">
+              {p.isNew && <span className="tag new inline-new">{t.mktNew}</span>}
+              {p.name}
+            </h1>
+          </div>
+          <span className="muted">{p.size}</span>
+          <div className="price-promo-row">
+            <span className="price-line">
+              <b>{money(p.deal)}</b>
+              {p.deal < p.regular && <s>{money(p.regular)}</s>}
+            </span>
+            {base && <span className="tag offer">{t.giftSeal(String(base.buy), String(base.free))}</span>}
+          </div>
+        </section>
+
+        <PromoShortcuts p={p} qty={qty} onPick={setQty} />
+        <div className="stepper big">
+          <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))} aria-label="−">
+            <Minus size={22} />
+          </button>
+          <div>
+            <output aria-live="polite">{qty}</output>
+            <small>{t.howMany}</small>
+          </div>
+          <button type="button" onClick={() => setQty(q => Math.min(99, q + 1))} aria-label="+">
+            <Plus size={22} />
+          </button>
+        </div>
+        {base ? (
+          <PromoRewardBox p={p} qty={qty} />
+        ) : (
+          <button type="button" className="link-row compact" onClick={() => setTerms(true)}>
+            <FileText size={16} /> {t.seeConditions} <ChevronRight size={15} />
+          </button>
+        )}
+      </main>
+      {terms && (
+        <Sheet title={t.conditions} onClose={() => setTerms(false)}>
+          <p>{p.desc}</p>
+          <p className="muted">
+            {t.expires(p.expires)} · {t.payOnDelivery}
+          </p>
+        </Sheet>
+      )}
+      <footer className="foot">
+        <Button onClick={add}>
+          {inCart ? t.updateCart : t.addToCart} · {money(pr.total)}
+        </Button>
+      </footer>
+    </div>
+  )
+}

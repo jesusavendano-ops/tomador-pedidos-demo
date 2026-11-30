@@ -1,0 +1,117 @@
+/* =========================================================
+   Mi Flux · Design tokens v0.2 (calma Grok medida en grok.com, 2026-11-16)
+   Marca: flux.pa (Outline > Flux > 02 Color Palette)
+   Calma: inspirada en grok.com (superficie cálida, tinta con
+   escalones de opacidad, bordes casi invisibles, píldoras)
+   Regla: estados SIEMPRE con ícono + color + palabra.
+   ========================================================= */
+:root {
+  /* Marca */
+  --navy: #0b2545;
+  --navy-2: #13375f;
+  --navy-3: #1a4775;
+  --green: #00c2a8;        /* solo sobre navy */
+  --green-ink: #02261f;
+  --green-text: #00796b;   /* "Ganas" sobre claro, AA */
+  --muted-on-dark: #b3c8dc;
+
+  /* Superficies */
+  --bg: #f7f7f5;             /* fondo cálido (grok lab 97.6) */
+  --surface: #fefefc;        /* superficie que flota */
+  --surface-2: rgba(44, 34, 10, 0.04);  /* tinte de hover/fondo suave */
+  --surface-3: rgba(44, 34, 10, 0.07);  /* tinte de seleccionado (grok 7%) */
+  --line: rgba(15, 13, 10, 0.07);
+  --line-strong: rgba(15, 13, 10, 0.12);
+  --ring: 0 0 0 1px rgba(15, 13, 10, 0.07);
+
+  /* Tinta */
+  --ink: #2c2c2b;                    /* tinta cálida casi negra */
+  --ink-2: rgba(44, 44, 43, 0.76);
+  --ink-3: rgba(44, 44, 43, 0.56);
+  --ink-4: rgba(44, 44, 43, 0.32);
+
+  /* Estados */
+  --ok: #0e8a5f;   --ok-bg: #e3f6ee;   --ok-ink: #064e36;
+  --wait: #b26a00; --wait-bg: #fff1d6; --wait-ink: #5c3700;
+  --bad: #c62828;  --bad-bg: #fde8e8;  --bad-ink: #7a1212;
+  --info: #1c4a7a; --info-bg: #e1eff7; --info-ink: #0b2545;
+
+  /* Atención (rojo = suerte para el tendero) */
+  --promo: #e8590c; --promo-bg: #fde7dc;
+  --lucky: #d9262c;
+
+  /* Pasteles */
+  --sun: #fbf1dc; --mint: #ddf4ef; --sky: #e1eff7; --lilac: #e9eef5; --peach: #fde7dc;
+
+  --focus: #3feaff;
+
+  /* Forma */
+  --r-pill: 999px;
+  --r-card: 22px;
+  --r-sheet: 28px;
+  --r-field: 16px;
+  --r-chip: 10px;
+  --sh-soft: 0 0 0 1px rgba(15, 13, 10, 0.07), 0 12px 32px rgba(40, 30, 10, 0.03);  /* anillo + sombra lejana */
+  --sh-mid: 0 18px 40px rgba(15, 27, 51, 0.12);
+  --sh-float: 0 28px 60px rgba(5, 13, 31, 0.18);
+
+  /* Tipo (P9 · 360 px) */
+  --font: "Geist", "Noto Sans SC", system-ui, "Segoe UI", sans-serif;
+  --w-reg: 425;   /* pesos finos como grok (425 / 525) */
+  --w-med: 525;
+  --w-bold: 600;
+  --t-xs: 12.5px;
+  --t-sm: 14px;
+  --t-base: 16px;
+  --t-lg: 18px;
+  --t-xl: 24px;
+  --t-amount: 32px;
+  --t-hero: 40px;
+
+  /* Toque */
+  --tap: 48px;
+  --tap-main: 56px;
+  --gap: 8px;
+
+  /* Movimiento */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 180ms;
+}
+
+/* =========================================================
+   Mi Flux · tokens v0.3 · para el tendero de 40 a 50+ (José, 17 nov)
+   La paleta gris y negra y la letra fina no le llegaban a este público.
+   - Color con sentido: azul plano de Flux para actuar, verde para la plata
+     y el efectivo, los colores de teclas que ya conocen de la calculadora.
+   - Letra redonda y gruesa (Nunito), textos más grandes, contraste alto.
+   ========================================================= */
+:root {
+  --blue: #1a5fd0;  --blue-2: #134aa8;  --blue-bg: #e6eefc;  --blue-ink: #0f3c8a;
+  --money: #12804a; --money-btn: #1b9a55; --money-bg: #e2f5ea;
+  --key: #1f8fc4;   --key-2: #177aa9;   --key-ac: #e53935; --key-del: #f39c00; --key-plus: #6a3fd8;
+  --lcd: #dfe9d6;   --lcd-ink: #1e2a17;
+
+  --bg: #eef3f9;
+  --surface: #ffffff;
+  --surface-2: #f3f6fb;
+  --surface-3: #e4eaf3;
+  --line: #d9e1ec;
+  --line-strong: #c3cede;
+  --ring: 0 0 0 1.5px #d9e1ec;
+  --sh-soft: 0 0 0 1.5px #d9e1ec, 0 6px 16px rgba(20, 40, 80, 0.06);
+
+  --ink: #14213d;
+  --ink-2: #34405a;
+  --ink-3: #56627b;
+  --ink-4: #98a2b5;
+  --green-text: #12804a;
+
+  --font: "Nunito", "Noto Sans SC", system-ui, "Segoe UI", sans-serif;
+  --flux-yellow: #ffd43b;
+  --w-reg: 600;
+  --w-med: 700;
+  --w-bold: 800;
+  --t-base: 17px;
+  --tap: 52px;
+  --tap-main: 60px;
+}
