@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Camera, CheckCircle2, MapPin, PlusCircle, Search, ShoppingCart, Store, X } from 'lucide-react'
-import { priceFor, productById, SELLER, type Commerce } from '../data'
+import { priceFor, SELLER, type Commerce } from '../data'
 import {
   Banner,
   Button,
@@ -18,49 +18,61 @@ const norm = (x: string) =>
     .replace(/[\u0300-\u036f]/g, '')
 
 /* ---------- Elegir comercio ---------- */
-export function StorePickerScreen() {
+export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boolean }) {
   const {
     t,
     money,
     comercios,
     carts,
+    activeCartIds,
+    getProduct,
     demo,
     go,
     setActiveCommerceId,
     proposeExistingCommerce,
+    updateCommerceGps,
     showToast,
   } = useApp()
 
   const [q, setQ] = useState('')
   const [proposeModal, setProposeModal] = useState<Commerce | null>(null)
   const [rejectedModal, setRejectedModal] = useState<Commerce | null>(null)
+  const [gpsAskStore, setGpsAskStore] = useState<Commerce | null>(null)
   const [contactName, setContactName] = useState('')
   const [contactWa, setContactWa] = useState('')
 
   const query = norm(q.trim())
-  const visible = comercios.filter(c => demo.proposeEnabled || c.estado === 'vinculado')
-  const matches = query
-    ? visible.filter(c => {
-        const digitsOnly = c.flux.replace(/\D/g, '')
-        return (
-          norm(c.flux) === query ||
-          digitsOnly === query ||
-          norm(c.codigoDist) === query ||
-          (query.length >= 2 && norm(`${c.nombre} ${c.ciudad} ${c.flux} ${c.codigoDist}`).includes(query))
+  const visible = comercios.filter(c => demo.proposeEnabled || c.estado === 'vinculado' || c.estado === 'por_validar')
+  const matches =
+    query.length >= 3
+      ? visible.filter(c =>
+          norm(`${c.nombre} ${c.codigoDist} ${c.ciudad}`).includes(query)
         )
-      })
-    : []
+      : []
 
-  const nearby = visible
-    .filter(c => typeof c.distanciaM === 'number' && c.estado !== 'rechazado' && c.estado !== 'retirado')
-    .sort((a, b) => (a.distanciaM ?? 9999) - (b.distanciaM ?? 9999))
+  const nearby =
+    demo.gpsAccuracyM <= 50
+      ? visible
+          .filter(c => typeof c.distanciaM === 'number' && c.estado !== 'rechazado' && c.estado !== 'retirado')
+          .sort((a, b) => (a.distanciaM ?? 9999) - (b.distanciaM ?? 9999))
+      : []
 
-  const openCartIds = Object.keys(carts)
+  const openCatalogFor = (c: Commerce) => {
+    setActiveCommerceId(c.id)
+    go({ name: 'catalog', commerceId: c.id })
+  }
 
   const handlePick = (c: Commerce) => {
-    if (c.estado === 'vinculado' || c.estado === 'propuesto') {
-      setActiveCommerceId(c.id)
-      go({ name: 'catalog', commerceId: c.id })
+    if (c.estado === 'vinculado' || c.estado === 'propuesto' || c.estado === 'por_validar') {
+      if (
+        demo.gpsAccuracyM <= 50 &&
+        typeof c.gpsAccuracyM === 'number' &&
+        demo.gpsAccuracyM < c.gpsAccuracyM
+      ) {
+        setGpsAskStore(c)
+        return
+      }
+      openCatalogFor(c)
       return
     }
     if (c.estado === 'rechazado') {
@@ -76,9 +88,12 @@ export function StorePickerScreen() {
     setProposeModal(c)
   }
 
+  const storeMeta = (c: Commerce) =>
+    [c.codigoDist, c.ciudad].filter(Boolean).join(' · ')
+
   return (
     <div className="screen">
-      <Header showBack title={t.navOrder} />
+      <Header showBack={fromCatalog} title={t.navOrder} />
       <main className="body">
         <div>
           <h1 className="q">{t.pickStoreTitle}</h1>
@@ -100,7 +115,7 @@ export function StorePickerScreen() {
               type="button"
               className="search-clear"
               onClick={() => setQ('')}
-              aria-label="Limpiar búsqueda"
+              aria-label={t.close}
             >
               <X size={16} />
             </button>
@@ -108,7 +123,11 @@ export function StorePickerScreen() {
         </label>
 
         {query ? (
-          matches.length > 0 ? (
+          query.length < 3 ? (
+            <p className="note" style={{ textAlign: 'left' }}>
+              {t.keepTyping}
+            </p>
+          ) : matches.length > 0 ? (
             <ul className="list">
               {matches.map(c => (
                 <li key={c.id}>
@@ -118,9 +137,7 @@ export function StorePickerScreen() {
                     </span>
                     <span className="lrow-tx">
                       <b>{c.nombre}</b>
-                      <span>
-                        {c.flux} · {c.codigoDist} · {c.ciudad}
-                      </span>
+                      <span>{storeMeta(c)}</span>
                     </span>
                     <StoreStatusBadge estado={c.estado} />
                   </button>
@@ -129,21 +146,21 @@ export function StorePickerScreen() {
             </ul>
           ) : (
             <p className="note" style={{ textAlign: 'left' }}>
-              {query.length < 2 ? t.keepTyping : t.noStoreResults}
+              {t.noStoreResults}
             </p>
           )
         ) : (
           <>
-            {openCartIds.length > 0 && (
+            {activeCartIds.length > 0 && (
               <>
                 <h2 className="label">{t.openCartsTitle}</h2>
                 <ul className="list">
-                  {openCartIds.map(cid => {
+                  {activeCartIds.map(cid => {
                     const c = comercios.find(x => x.id === cid)
                     if (!c) return null
-                    const inLines = (carts[cid] ?? []).filter(l => !productById(l.productId).out)
+                    const inLines = (carts[cid] ?? []).filter(l => !getProduct(l.productId).out)
                     const total = inLines.reduce(
-                      (s, l) => s + priceFor(productById(l.productId), l.qty).total,
+                      (s, l) => s + priceFor(getProduct(l.productId), l.qty).total,
                       0
                     )
                     return (
@@ -174,25 +191,31 @@ export function StorePickerScreen() {
               </>
             )}
 
-            <h2 className="label">{t.nearbyTitle}</h2>
-            <ul className="list">
-              {nearby.map(c => (
-                <li key={c.id}>
-                  <button type="button" className="lrow" onClick={() => handlePick(c)}>
-                    <span className="menu-ic">
-                      <MapPin size={18} />
-                    </span>
-                    <span className="lrow-tx">
-                      <b>{c.nombre}</b>
-                      <span>
-                        {c.flux} · {t.nearbyDist(String(c.distanciaM))} · {c.ciudad}
-                      </span>
-                    </span>
-                    <StoreStatusBadge estado={c.estado} />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {nearby.length > 0 && (
+              <>
+                <h2 className="label">{t.nearbyTitle}</h2>
+                <ul className="list">
+                  {nearby.map(c => (
+                    <li key={c.id}>
+                      <button type="button" className="lrow" onClick={() => handlePick(c)}>
+                        <span className="menu-ic">
+                          <MapPin size={18} />
+                        </span>
+                        <span className="lrow-tx">
+                          <b>{c.nombre}</b>
+                          <span>
+                            {[c.codigoDist, t.nearbyDist(String(c.distanciaM)), c.ciudad]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        <StoreStatusBadge estado={c.estado} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         )}
 
@@ -207,10 +230,45 @@ export function StorePickerScreen() {
         )}
       </main>
 
+      {gpsAskStore && (
+        <Sheet title={t.gpsAskTitle} onClose={() => {
+          const target = gpsAskStore
+          setGpsAskStore(null)
+          openCatalogFor(target)
+        }}>
+          <p className="muted" style={{ fontSize: 14 }}>
+            {t.gpsAskBody(gpsAskStore.nombre)}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Button
+              onClick={() => {
+                const target = gpsAskStore
+                updateCommerceGps(target.id, demo.gpsAccuracyM)
+                setGpsAskStore(null)
+                showToast(t.gpsSaved)
+                openCatalogFor(target)
+              }}
+            >
+              {t.gpsAskYes}
+            </Button>
+            <Button
+              kind="ghost"
+              onClick={() => {
+                const target = gpsAskStore
+                setGpsAskStore(null)
+                openCatalogFor(target)
+              }}
+            >
+              {t.gpsAskNo}
+            </Button>
+          </div>
+        </Sheet>
+      )}
+
       {proposeModal && (
         <Sheet title={`Proponer a ${SELLER.distName}`} onClose={() => setProposeModal(null)}>
           <p className="muted" style={{ fontSize: 14 }}>
-            <b>{proposeModal.nombre}</b> ya está en Flux ({proposeModal.flux}), pero aún no forma
+            <b>{proposeModal.nombre}</b> ya está en Flux, pero aún no forma
             parte de la cartera de {SELLER.distName}.{' '}
             {demo.autoApprove
               ? 'Se vinculará al instante.'
@@ -269,20 +327,35 @@ export function StorePickerScreen() {
             {SELLER.distName} indicó: {rejectedModal.motivo || 'Sin motivo especificado'}. No se
             pueden enviar pedidos para esta tienda.
           </Banner>
-          <Button onClick={() => setRejectedModal(null)}>Entendido</Button>
+          <Button onClick={() => setRejectedModal(null)}>{t.understood}</Button>
         </Sheet>
       )}
     </div>
   )
 }
 
-/* ---------- Dar de alta nuevo comercio ---------- */
+/* ---------- Dar de alta nuevo comercio (TP_ALT_03, TP_ALT_04, TP_ALT_07) ---------- */
 export function NewStoreScreen() {
-  const { t, comercios, go, back, replace, createNewCommerce, setActiveCommerceId, showToast } = useApp()
+  const {
+    t,
+    comercios,
+    demo,
+    go,
+    back,
+    replace,
+    createNewCommerce,
+    proposeExistingCommerce,
+    setActiveCommerceId,
+    showToast,
+  } = useApp()
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [ruc, setRuc] = useState('')
   const [dv, setDv] = useState('')
   const [match, setMatch] = useState<Commerce | null>(null)
+  const [isBranch, setIsBranch] = useState(false)
+  const [proposeContact, setProposeContact] = useState(false)
+  const [pName, setPName] = useState('')
+  const [pWa, setPWa] = useState('')
   const [nombre, setNombre] = useState('')
   const [razon, setRazon] = useState('')
   const [tipo, setTipo] = useState('Tienda o minisúper')
@@ -375,24 +448,75 @@ export function NewStoreScreen() {
               </span>
               <span className="lrow-tx">
                 <b>{match.nombre}</b>
-                <span>
-                  {match.flux} · {match.ciudad}
-                </span>
+                <span>{[match.codigoDist, match.ciudad].filter(Boolean).join(' · ')}</span>
               </span>
               <StoreStatusBadge estado={match.estado} />
             </div>
-            <Button
-              onClick={() => {
-                setActiveCommerceId(match.id)
-                replace({ name: 'catalog', commerceId: match.id })
-              }}
-            >
-              {t.useThisStore}
-            </Button>
+            {match.estado === 'rechazado' ? (
+              <Banner tone="bad" title="Comercio no vinculado">
+                {SELLER.distName} indicó: {match.motivo || 'Sin motivo especificado'}.
+              </Banner>
+            ) : match.estado === 'libre' ? (
+              <>
+                {proposeContact && !match.contacto && (
+                  <>
+                    <label className="field">
+                      <span>{t.buyerNameLabel}</span>
+                      <input
+                        value={pName}
+                        onChange={e => setPName(e.target.value)}
+                        placeholder="Ej. Kevin Morales"
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{t.whatsappLabel}</span>
+                      <input
+                        inputMode="tel"
+                        value={pWa}
+                        onChange={e => setPWa(e.target.value)}
+                        placeholder="+507 6000-0000"
+                      />
+                    </label>
+                  </>
+                )}
+                <Button
+                  onClick={() => {
+                    if (!match.contacto && !proposeContact) {
+                      setProposeContact(true)
+                      return
+                    }
+                    if (!match.contacto && (!pName.trim() || !pWa.trim())) {
+                      showToast('Escribe quién compra y su WhatsApp.')
+                      return
+                    }
+                    const updated = proposeExistingCommerce(match.id, pName.trim(), pWa.trim())
+                    setActiveCommerceId(updated.id)
+                    showToast(
+                      updated.estado === 'vinculado'
+                        ? `Listo, ya puedes pedir para ${updated.nombre}.`
+                        : `Propuesto a ${SELLER.distName}. Ya puedes armar su carrito.`
+                    )
+                    replace({ name: 'catalog', commerceId: updated.id })
+                  }}
+                >
+                  {demo.autoApprove ? t.useThisStore : t.proposeThisStore}
+                </Button>
+              </>
+            ) : (
+              <Button
+                onClick={() => {
+                  setActiveCommerceId(match.id)
+                  replace({ name: 'catalog', commerceId: match.id })
+                }}
+              >
+                {t.useThisStore}
+              </Button>
+            )}
             <Button
               kind="ghost"
               onClick={() => {
                 setMatch(null)
+                setIsBranch(true)
                 setStep(1)
               }}
             >
@@ -403,7 +527,9 @@ export function NewStoreScreen() {
 
         {step === 1 && (
           <section className="form-card">
-            <Banner tone="ok">{t.noRucMatch}</Banner>
+            <Banner tone={isBranch ? 'info' : 'ok'}>
+              {isBranch ? t.otherBranchNotice : t.noRucMatch}
+            </Banner>
             <h3>{t.dataTitle}</h3>
             <label className={`field${errs.nombre ? ' has-err' : ''}`}>
               <span>{t.signNameLabel}</span>
@@ -507,12 +633,9 @@ export function NewStoreScreen() {
                   contacto: contacto.trim(),
                   wa: wa.trim(),
                   foto,
+                  isBranch,
                 })
-                showToast(
-                  created.estado === 'vinculado'
-                    ? 'Comercio dado de alta. Ya puedes pedir.'
-                    : `Comercio dado de alta y propuesto a ${SELLER.distName}.`
-                )
+                showToast(t.storeSentToFlux)
                 go({ name: 'catalog', commerceId: created.id })
               }}
             >

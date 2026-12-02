@@ -1,23 +1,29 @@
 import { useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
-import { AppProvider, useApp } from './store'
+import { AppProvider, useApp, type InviteState } from './store'
 import { BottomNav, Toast } from './components/ui'
-import { HomeScreen, LinkScreen } from './screens/home'
+import { HomeScreen, LinkScreen, LinkWelcomeScreen, SetupPinScreen, UnlockPinScreen } from './screens/home'
 import { NewStoreScreen, ReportStoreScreen, StorePickerScreen } from './screens/stores'
 import { CatalogScreen, ProductScreen } from './screens/catalog'
 import { CartScreen, OrderDetailScreen, OrdersScreen } from './screens/orders'
 import { NoticesScreen, SettingsScreen } from './screens/account'
-import type { OrderStatus } from './data'
+import { INVITE_CODE, type OrderStatus } from './data'
 
 function Router() {
   const { route } = useApp()
   switch (route.name) {
     case 'link':
       return <LinkScreen />
+    case 'linkWelcome':
+      return <LinkWelcomeScreen />
+    case 'setupPin':
+      return <SetupPinScreen />
+    case 'unlockPin':
+      return <UnlockPinScreen />
     case 'home':
       return <HomeScreen />
     case 'pick':
-      return <StorePickerScreen />
+      return <StorePickerScreen fromCatalog={route.fromCatalog} />
     case 'newStore':
       return <NewStoreScreen />
     case 'catalog':
@@ -50,6 +56,13 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
     decideCommerce,
     orders,
     advanceOrderStatus,
+    cancelOrder,
+    pinLockedUntil,
+    clearPinFails,
+    simulatePriceChange,
+    simulateBecameOut,
+    simulateExpiredCart,
+    jumpToFlow,
     reset,
     showToast,
   } = useApp()
@@ -73,8 +86,42 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
         )}
       </div>
       <p className="demo-note">
-        Tomador de Pedidos · AF CSA (PIN demo: <b>1234</b>). Simula acciones del portal del mayorista.
+        Tomador de Pedidos · AF CSA. Código invitación: <b>{INVITE_CODE}</b> · PIN demo: <b>1234</b>.
       </p>
+
+      <fieldset>
+        <legend>Entrada y PIN</legend>
+        <div className="demo-row" style={{ flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => jumpToFlow('link')}>
+            Vincular
+          </button>
+          <button type="button" onClick={() => jumpToFlow('setupPin')}>
+            Crear PIN
+          </button>
+          <button type="button" onClick={() => jumpToFlow('unlockPin')}>
+            Entrar con PIN
+          </button>
+          {pinLockedUntil && pinLockedUntil > Date.now() && (
+            <button type="button" onClick={clearPinFails}>
+              Quitar bloqueo
+            </button>
+          )}
+        </div>
+        <label className="opt">
+          <span>
+            <b>Invitación</b>
+          </span>
+          <select
+            value={demo.inviteState}
+            onChange={e => setDemo({ inviteState: e.target.value as InviteState })}
+          >
+            <option value="valid">Válida ({INVITE_CODE})</option>
+            <option value="used">Ya usada</option>
+            <option value="expired">Vencida</option>
+            <option value="inactive">Vendedor de baja</option>
+          </select>
+        </label>
+      </fieldset>
 
       <fieldset>
         <legend>Estado y flujo</legend>
@@ -101,6 +148,29 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
           </span>
         </label>
         <label className="opt">
+          <input
+            type="checkbox"
+            checked={demo.simulateNetDrop}
+            onChange={e => setDemo({ simulateNetDrop: e.target.checked })}
+          />
+          <span>
+            <b>Caída de red al enviar</b>
+            <small>Simula corte tras enviar para probar reintento sin duplicar</small>
+          </span>
+        </label>
+        <label className="opt">
+          <span>
+            <b>Precisión GPS</b>
+          </span>
+          <select
+            value={demo.gpsAccuracyM}
+            onChange={e => setDemo({ gpsAccuracyM: Number(e.target.value) })}
+          >
+            <option value={15}>15 m (preciso)</option>
+            <option value={80}>80 m (&gt;50 m, sin cercanos)</option>
+          </select>
+        </label>
+        <label className="opt">
           <span>
             <b>Idioma / 语言</b>
           </span>
@@ -112,6 +182,33 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
       </fieldset>
 
       <fieldset>
+        <legend>Simular cambios en carrito</legend>
+        <div className="demo-row" style={{ flexDirection: 'column' }}>
+          <button
+            type="button"
+            onClick={() => {
+              simulatePriceChange()
+              showToast('RAZA SUPER CAT cambió de $1.50 a $2.25')
+            }}
+          >
+            Cambiar precio Super Cat ($1.50 → $2.25)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              simulateBecameOut()
+              showToast('FIEL AMIGO Adulto 1 lb marcado agotado')
+            }}
+          >
+            Agotar Fiel Amigo 1 lb en carrito
+          </button>
+          <button type="button" onClick={simulateExpiredCart}>
+            Vencer líneas (+15 días)
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>Simular Portal Mayorista (AF CSA)</legend>
         {proposed.length === 0 ? (
           <small className="muted">No hay comercios propuestos pendientes.</small>
@@ -119,7 +216,7 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
           proposed.map(c => (
             <div key={c.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
               <span style={{ fontSize: 13 }}>
-                <b>{c.nombre}</b> ({c.flux})
+                <b>{c.nombre}</b> {c.codigoDist ? `(${c.codigoDist})` : ''}
               </span>
               <div className="demo-row">
                 <button
@@ -145,32 +242,42 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
           ))
         )}
 
-        {latestOrder && nextStatusMap[latestOrder.status] && (
+        {latestOrder && (nextStatusMap[latestOrder.status] || latestOrder.status < 2) && (
           <div style={{ marginTop: 6 }}>
             <small className="muted" style={{ display: 'block', marginBottom: 4 }}>
               Último pedido: <b>{latestOrder.num}</b>
             </small>
-            <div className="demo-row">
-              <button
-                type="button"
-                onClick={() => {
-                  const m = nextStatusMap[latestOrder.status]
-                  advanceOrderStatus(latestOrder.id, m.next)
-                  showToast(`${latestOrder.num}: ${m.label}`)
-                }}
-              >
-                {nextStatusMap[latestOrder.status].label}
-              </button>
+            <div className="demo-row" style={{ flexWrap: 'wrap' }}>
+              {nextStatusMap[latestOrder.status] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const m = nextStatusMap[latestOrder.status]
+                    advanceOrderStatus(latestOrder.id, m.next)
+                    showToast(`${latestOrder.num}: ${m.label}`)
+                  }}
+                >
+                  {nextStatusMap[latestOrder.status].label}
+                </button>
+              )}
+              {latestOrder.status < 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    cancelOrder(latestOrder.id, 'sin camión ese día')
+                    showToast(`${latestOrder.num} cancelado`)
+                  }}
+                >
+                  Cancelar pedido
+                </button>
+              )}
             </div>
           </div>
         )}
       </fieldset>
 
       <div className="demo-row">
-        <button type="button" onClick={() => reset(true)}>
-          Probar desde vincular
-        </button>
-        <button type="button" className="demo-reset" onClick={() => reset(false)}>
+        <button type="button" className="demo-reset" onClick={() => reset('unlockPin')}>
           Reiniciar demo
         </button>
       </div>
@@ -179,9 +286,14 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
 }
 
 function Shell() {
-  const { route } = useApp()
+  const { route, hideBottomNav } = useApp()
   const [panel, setPanel] = useState(false)
-  const showBottomNav = route.name !== 'link'
+  const isAuthScreen =
+    route.name === 'link' ||
+    route.name === 'linkWelcome' ||
+    route.name === 'setupPin' ||
+    route.name === 'unlockPin'
+  const showBottomNav = !isAuthScreen && !hideBottomNav
 
   return (
     <div className="stage">
