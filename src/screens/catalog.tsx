@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ChevronRight, FileText, Gift, Heart, Minus, Plus, Search, ShoppingCart, X } from 'lucide-react'
-import { priceFor, productById, PRODUCTS, SELLER, type Product } from '../data'
-import { Banner, Button, DistIcon, Empty, Header, PromoIcon, Sheet } from '../components/ui'
+import { priceFor, SELLER, type Product } from '../data'
+import { Banner, Button, DistIcon, Empty, Header, MinOrderBar, PromoIcon, Sheet } from '../components/ui'
 import { useApp } from '../store'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
-type Chip = 'all' | 'gift' | 'deal' | 'fav'
+type Chip = 'all' | 'new' | 'promo' | 'fav'
 
 const norm = (x: string) =>
   x
@@ -24,9 +24,7 @@ export function ArmandoStrip({ commerceId }: { commerceId: string }) {
         <small>{t.buildingFor}</small>
         <b>{c.nombre}</b>
         <div className="armando-sub">
-          <span>
-            {c.flux} · {c.codigoDist}
-          </span>
+          <span>{c.codigoDist || (c.porValidar ? t.stPorValidar : c.ciudad)}</span>
           <button
             type="button"
             className="armando-link"
@@ -36,7 +34,11 @@ export function ArmandoStrip({ commerceId }: { commerceId: string }) {
           </button>
         </div>
       </div>
-      <button type="button" className="armando-change" onClick={() => go({ name: 'pick' })}>
+      <button
+        type="button"
+        className="armando-change"
+        onClick={() => go({ name: 'pick', fromCatalog: true })}
+      >
         {t.changeStore}
       </button>
     </div>
@@ -155,7 +157,7 @@ function PromoCard({
           onClick={e => {
             e.stopPropagation()
             toggleFavorite(p.id)
-            showToast(fav ? t.mktFavRemoved : t.mktFavSaved)
+            showToast(fav ? t.mktFavRemoved : t.mktFavSaved(SELLER.distName))
           }}
         >
           <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
@@ -172,7 +174,10 @@ function PromoCard({
           {p.isNew && !p.out && <span className="tag new inline-new">{t.mktNew}</span>}
           {p.name}
         </b>
-        <span className="pc-size">{p.size}</span>
+        <span className="pc-size">
+          {p.size}
+          {p.minQty ? ` · ${t.minQtyMsg(String(p.minQty))}` : ''}
+        </span>
       </button>
 
       {p.out ? (
@@ -213,13 +218,29 @@ function QuickSheet({
   id: string
   onClose: () => void
 }) {
-  const p = productById(id)
-  const { t, money, carts, setCartQty, showToast } = useApp()
+  const { t, money, carts, getProduct, setCartQty, showToast } = useApp()
+  const p = getProduct(id)
   const existing = (carts[commerceId] ?? []).find(l => l.productId === id)?.qty ?? 0
-  const [qty, setQty] = useState(existing || p.tiers[0]?.buy || 1)
+  const minQty = p.minQty ?? 1
+  const [qty, setQty] = useState(existing || p.minQty || p.tiers[0]?.buy || 1)
   const pr = priceFor(p, qty)
+  const belowMin = qty > 0 && qty < minQty
+
+  const dec = () => {
+    if (qty <= minQty) {
+      if (existing > 0) setQty(0)
+      return
+    }
+    setQty(q => Math.max(minQty, q - 1))
+  }
+
+  const inc = () => {
+    if (qty === 0) setQty(minQty)
+    else setQty(q => Math.min(99, q + 1))
+  }
 
   const confirm = () => {
+    if (belowMin) return
     setCartQty(commerceId, id, qty)
     showToast(qty > 0 ? t.tAdded : t.tRemoved)
     onClose()
@@ -234,16 +255,24 @@ function QuickSheet({
           <span>{p.size}</span>
         </div>
       </div>
+      {p.minQty && (
+        <Banner tone="info">{t.minQtyMsg(String(p.minQty))}</Banner>
+      )}
       <PromoShortcuts p={p} qty={qty} onPick={setQty} />
       <div className="stepper big">
-        <button type="button" onClick={() => setQty(q => Math.max(0, q - 1))} aria-label="−">
+        <button
+          type="button"
+          onClick={dec}
+          disabled={qty <= minQty && existing === 0}
+          aria-label="−"
+        >
           <Minus size={22} />
         </button>
         <div>
           <output>{qty}</output>
           <small>{t.howMany}</small>
         </div>
-        <button type="button" onClick={() => setQty(q => Math.min(99, q + 1))} aria-label="+">
+        <button type="button" onClick={inc} aria-label="+">
           <Plus size={22} />
         </button>
       </div>
@@ -254,7 +283,7 @@ function QuickSheet({
         </div>
       </section>
       <PromoRewardBox p={p} qty={qty} />
-      <Button onClick={confirm}>
+      <Button disabled={belowMin} onClick={confirm}>
         {qty > 0 ? `${t.addToCart} · ${money(pr.total)}` : t.removeFromCart}
       </Button>
     </Sheet>
@@ -263,33 +292,32 @@ function QuickSheet({
 
 /* ---------- Catálogo de AF CSA para el comercio seleccionado ---------- */
 export function CatalogScreen({ commerceId }: { commerceId: string }) {
-  const { t, money, carts, favorites, go } = useApp()
+  const { t, money, products, getProduct, carts, favorites, go } = useApp()
   const [q, setQ] = useState('')
   const [chip, setChip] = useState<Chip>('all')
   const [quick, setQuick] = useState<string | null>(null)
 
   const query = norm(q.trim())
-  const list = PRODUCTS.filter(
-    p => !query || norm(`${p.name} ${p.brand} ${p.size}`).includes(query)
-  )
+  const list = products
+    .filter(p => !query || norm(`${p.name} ${p.brand} ${p.size}`).includes(query))
     .filter(
       p =>
         chip === 'all' ||
-        (chip === 'gift' && p.tiers.length > 0) ||
-        (chip === 'deal' && p.deal < p.regular) ||
+        (chip === 'new' && !!p.isNew) ||
+        (chip === 'promo' && (p.tiers.length > 0 || p.deal < p.regular)) ||
         (chip === 'fav' && favorites.includes(p.id))
     )
     .sort((a, b) => Number(!!a.out) - Number(!!b.out))
 
-  const lines = (carts[commerceId] ?? []).filter(l => !productById(l.productId).out)
+  const lines = (carts[commerceId] ?? []).filter(l => !getProduct(l.productId).out)
   const total = r2(
-    lines.reduce((s, l) => s + priceFor(productById(l.productId), l.qty).total, 0)
+    lines.reduce((s, l) => s + priceFor(getProduct(l.productId), l.qty).total, 0)
   )
 
   const chips: [Chip, string, boolean?][] = [
     ['all', t.allDist],
-    ['gift', t.mktOffer],
-    ['deal', t.mktDeal],
+    ['new', t.mktNew],
+    ['promo', t.mktPromo],
     ['fav', t.mktFavs, true],
   ]
 
@@ -331,7 +359,7 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
                 type="button"
                 className="search-clear"
                 onClick={() => setQ('')}
-                aria-label="Limpiar búsqueda"
+                aria-label={t.close}
               >
                 <X size={16} />
               </button>
@@ -360,18 +388,15 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
           ) : chip === 'fav' && !query ? (
             <p className="note center">{t.mktFavEmpty}</p>
           ) : (
-            <Empty icon={<Search size={26} />} title="Sin resultados">
-              Prueba con otro término de búsqueda.
+            <Empty icon={<Search size={26} />} title={t.noResultsTitle}>
+              {t.noResultsSub}
             </Empty>
           )}
         </div>
       </main>
       {total > 0 && (
         <div className="pbar">
-          <div className="min-row">
-            <span>{t.productsCount(String(lines.length))}</span>
-            <span>{money(total)}</span>
-          </div>
+          <MinOrderBar total={total} compact />
           <Button onClick={() => go({ name: 'cart', commerceId })}>
             {t.seeCart} · {money(total)}
           </Button>
@@ -384,16 +409,32 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
 
 /* ---------- Ficha de producto ---------- */
 export function ProductScreen({ commerceId, id }: { commerceId: string; id: string }) {
-  const { t, money, carts, setCartQty, back, showToast, favorites, toggleFavorite } = useApp()
-  const p = productById(id)
+  const { t, money, carts, getProduct, setCartQty, back, showToast, favorites, toggleFavorite } = useApp()
+  const p = getProduct(id)
   const fav = favorites.includes(p.id)
   const inCart = (carts[commerceId] ?? []).find(l => l.productId === id)?.qty ?? 0
-  const [qty, setQty] = useState(inCart || p.tiers[0]?.buy || 1)
+  const minQty = p.minQty ?? 1
+  const [qty, setQty] = useState(inCart || p.minQty || p.tiers[0]?.buy || 1)
   const [terms, setTerms] = useState(false)
   const pr = priceFor(p, qty)
   const base = p.tiers[0]
+  const belowMin = qty > 0 && qty < minQty
+
+  const dec = () => {
+    if (qty <= minQty) {
+      if (inCart > 0) setQty(0)
+      return
+    }
+    setQty(q => Math.max(minQty, q - 1))
+  }
+
+  const inc = () => {
+    if (qty === 0) setQty(minQty)
+    else setQty(q => Math.min(99, q + 1))
+  }
 
   const add = () => {
+    if (belowMin) return
     const prev = inCart
     setCartQty(commerceId, id, qty)
     showToast(qty > 0 ? t.tAdded : t.tRemoved, { label: t.undo, run: () => setCartQty(commerceId, id, prev) })
@@ -420,7 +461,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
             aria-label={t.mktFavs}
             onClick={() => {
               toggleFavorite(p.id)
-              showToast(fav ? t.mktFavRemoved : t.mktFavSaved)
+              showToast(fav ? t.mktFavRemoved : t.mktFavSaved(SELLER.distName))
             }}
           >
             <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
@@ -444,16 +485,17 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
           </div>
         </section>
 
+        {p.minQty && <Banner tone="info">{t.minQtyMsg(String(p.minQty))}</Banner>}
+
         {inCart > 0 && (
-          <Banner tone="info">
-            Ya tienes <b>{inCart}</b> {inCart === 1 ? 'unidad' : 'unidades'} en tu carrito.
-          </Banner>
+          <Banner tone="info">{t.alreadyInCart(String(inCart))}</Banner>
         )}
         <PromoShortcuts p={p} qty={qty} onPick={setQty} />
         <div className="stepper big">
           <button
             type="button"
-            onClick={() => setQty(q => Math.max(inCart > 0 ? 0 : 1, q - 1))}
+            onClick={dec}
+            disabled={qty <= minQty && inCart === 0}
             aria-label="−"
           >
             <Minus size={22} />
@@ -462,7 +504,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
             <output aria-live="polite">{qty}</output>
             <small>{t.howMany}</small>
           </div>
-          <button type="button" onClick={() => setQty(q => Math.min(99, q + 1))} aria-label="+">
+          <button type="button" onClick={inc} aria-label="+">
             <Plus size={22} />
           </button>
         </div>
@@ -483,7 +525,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
         </Sheet>
       )}
       <footer className="foot">
-        <Button onClick={add}>
+        <Button disabled={belowMin} onClick={add}>
           {qty === 0
             ? t.removeFromCart
             : `${inCart ? t.updateCart : t.addToCart} · ${money(pr.total)}`}

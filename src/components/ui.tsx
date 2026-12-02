@@ -11,6 +11,8 @@ import {
   Download,
   Home,
   Info,
+  Lock,
+  MessageCircle,
   Package,
   Settings,
   ShieldCheck,
@@ -68,7 +70,7 @@ export function Header({
   onBack?: () => void
   right?: ReactNode
 }) {
-  const { t, back, lang, setLang, go, notices } = useApp()
+  const { t, back, go, notices } = useApp()
   const unread = notices.filter(n => !n.read).length
   return (
     <header className="hd">
@@ -88,14 +90,6 @@ export function Header({
       )}
       <div className="hd-title">{title}</div>
       {right}
-      <button
-        type="button"
-        className="lang"
-        onClick={() => setLang(lang === 'es' ? 'zh' : 'es')}
-        aria-label="Idioma / 语言"
-      >
-        {t.langSwitch}
-      </button>
       {!showBack && !right && (
         <button
           type="button"
@@ -113,8 +107,8 @@ export function Header({
 
 /* ---------- Navegación inferior (3 destinos limpios) ---------- */
 export function BottomNav() {
-  const { t, tab, goTab, carts, orders } = useApp()
-  const openCarts = Object.keys(carts).length
+  const { t, tab, goTab, activeCartIds, orders } = useApp()
+  const openCarts = activeCartIds.length
   const activeOrders = orders.filter(o => o.status < 3).length
   const items: { k: Tab; label: string; ic: ReactNode }[] = [
     { k: 'home', label: t.navHome, ic: <Home size={22} /> },
@@ -214,6 +208,7 @@ export function StoreStatusBadge({ estado }: { estado: StoreStatus }) {
   const map: Record<StoreStatus, { cls: string; ic: ReactNode; tx: string }> = {
     vinculado: { cls: 'tone-ok', ic: <Check size={12} strokeWidth={3} />, tx: t.stVinculado },
     propuesto: { cls: 'tone-wait', ic: <Clock size={12} strokeWidth={2.5} />, tx: t.stPropuesto },
+    por_validar: { cls: 'tone-info', ic: <Clock size={12} strokeWidth={2.5} />, tx: t.stPorValidar },
     rechazado: { cls: 'tone-bad', ic: <X size={12} strokeWidth={3} />, tx: t.stRechazado },
     retirado: { cls: 'tone-bad', ic: <X size={12} strokeWidth={3} />, tx: t.stRetirado },
     libre: { cls: 'tone-info', ic: <Store size={12} strokeWidth={2.5} />, tx: t.stLibre },
@@ -227,13 +222,21 @@ export function StoreStatusBadge({ estado }: { estado: StoreStatus }) {
   )
 }
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+export function OrderStatusBadge({
+  status,
+  dispatchedAt,
+  cancelReason,
+}: {
+  status: OrderStatus
+  dispatchedAt?: string
+  cancelReason?: string
+}) {
   const { t } = useApp()
   if (status === 4) {
     return (
       <span className="badge tone-bad">
         <X size={12} strokeWidth={3} />
-        {t.oCanceled}
+        {cancelReason ? t.oCanceledWithReason(cancelReason) : t.oCanceled}
       </span>
     )
   }
@@ -246,11 +249,44 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
     ) : (
       <Package size={12} strokeWidth={2.5} />
     )
+  const label =
+    status === 2 && dispatchedAt ? t.oOnWayAt(dispatchedAt) : t.oSteps[status]
   return (
     <span className={`badge ${cls}`}>
       {ic}
-      {t.oSteps[status]}
+      {label}
     </span>
+  )
+}
+
+/* ---------- Barra de compra mínima (Mi Flux) ---------- */
+export function MinOrderBar({ total, compact = false }: { total: number; compact?: boolean }) {
+  const { t, money } = useApp()
+  const min = SELLER.distMin
+  const missing = Math.max(0, Math.round((min - total) * 100) / 100)
+  const ready = missing <= 0
+  const pct = Math.min(100, Math.round((total / min) * 100))
+
+  return (
+    <div className={`min-order-box${ready ? ' is-ready' : ''}${compact ? ' is-compact' : ''}`}>
+      <div className="min-order-row">
+        <span className="min-order-tx">
+          {ready ? (
+            <>
+              <CheckCircle2 size={15} /> {t.minReady}
+            </>
+          ) : (
+            t.minMissing(money(missing))
+          )}
+        </span>
+        <span className="min-order-meta">
+          {money(total)} / {money(min)}
+        </span>
+      </div>
+      <div className="min-order-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="min-order-fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   )
 }
 
@@ -422,57 +458,131 @@ export function Keypad({
 export function PinPad({
   label,
   expectedPin,
+  mode = 'verify',
   disabled,
   onOk,
 }: {
   label: string
   expectedPin: string | null
+  mode?: 'verify' | 'create' | 'repeat'
   disabled?: boolean
   onOk: (enteredPin: string) => void
 }) {
-  const { t } = useApp()
+  const { t, pinLockedUntil, recordPinFail, clearPinFails } = useApp()
   const [val, setVal] = useState('')
-  const [err, setErr] = useState(false)
+  const [errMsg, setErrMsg] = useState('')
   const [shake, setShake] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+
+  const isVerify = mode === 'verify'
+  const lockRemainingMs = isVerify && pinLockedUntil ? Math.max(0, pinLockedUntil - now) : 0
+  const isLocked = lockRemainingMs > 0
+
+  useEffect(() => {
+    if (!isLocked) return
+    const iv = window.setInterval(() => {
+      const tNow = Date.now()
+      setNow(tNow)
+      if (pinLockedUntil && tNow >= pinLockedUntil) {
+        clearPinFails()
+      }
+    }, 1000)
+    return () => clearInterval(iv)
+  }, [isLocked, pinLockedUntil, clearPinFails])
+
+  useEffect(() => {
+    setVal('')
+    setErrMsg('')
+  }, [mode, label])
 
   useEffect(() => {
     if (val.length !== 4) return
     const h = window.setTimeout(() => {
-      if (!expectedPin || val === expectedPin) {
+      if (mode === 'create') {
+        if (/^(\d)\1{3}$/.test(val)) {
+          setVal('')
+          setErrMsg(t.pinSameDigits)
+          setShake(true)
+          window.setTimeout(() => setShake(false), 380)
+          return
+        }
         onOk(val)
         setVal('')
-        setErr(false)
+        setErrMsg('')
+        return
+      }
+
+      if (mode === 'repeat') {
+        if (val === expectedPin) {
+          onOk(val)
+          setVal('')
+          setErrMsg('')
+          return
+        }
+        setVal('')
+        setErrMsg(t.pinMismatch)
+        setShake(true)
+        window.setTimeout(() => setShake(false), 380)
+        return
+      }
+
+      // mode === 'verify'
+      if (!expectedPin || val === expectedPin) {
+        clearPinFails()
+        onOk(val)
+        setVal('')
+        setErrMsg('')
         return
       }
       setVal('')
-      setErr(true)
+      recordPinFail()
+      setErrMsg(t.pinWrong)
       setShake(true)
       window.setTimeout(() => setShake(false), 380)
-    }, 180)
+    }, 160)
     return () => clearTimeout(h)
-  }, [val, expectedPin, onOk])
+  }, [val, expectedPin, mode, onOk, t.pinSameDigits, t.pinMismatch, t.pinWrong, recordPinFail, clearPinFails])
+
+  const formatCountdown = (ms: number) => {
+    const totalSec = Math.ceil(ms / 1000)
+    const m = Math.floor(totalSec / 60)
+    const s = totalSec % 60
+    return `${m}:${String(s).padStart(2, '0')}`
+  }
 
   return (
     <div className="seller-pin">
-      <p className="center pin-label">
-        <ShieldCheck size={16} /> {label}
-      </p>
-      <div className={`pin-dots${shake ? ' shake' : ''}`} aria-label={`${val.length}/4`}>
-        {[0, 1, 2, 3].map(i => (
-          <i key={i} className={i < val.length ? 'f' : ''} />
-        ))}
-      </div>
-      <p className="field-msg center tone-bad-tx" role="alert">
-        {err ? t.pinWrong : '\u00a0'}
-      </p>
-      <div className={disabled ? 'is-disabled' : ''}>
+      {isLocked ? (
+        <Banner tone="bad" icon={<Lock size={20} />} title={t.pinLockedTitle}>
+          <span className="pin-countdown">{t.pinLockedCountdown(formatCountdown(lockRemainingMs))}</span>
+        </Banner>
+      ) : (
+        <>
+          <p className="center pin-label">
+            <ShieldCheck size={16} /> {label}
+          </p>
+          <div className={`pin-dots${shake ? ' shake' : ''}`} aria-label={`${val.length}/4`}>
+            {[0, 1, 2, 3].map(i => (
+              <i key={i} className={i < val.length ? 'f' : ''} />
+            ))}
+          </div>
+          <p className="field-msg center tone-bad-tx" role="alert">
+            {errMsg || '\u00a0'}
+          </p>
+        </>
+      )}
+      <div className={disabled || isLocked ? 'is-disabled' : ''}>
         <Keypad
           eraseLabel={t.erase}
           onKey={k => {
-            setErr(false)
+            if (disabled || isLocked) return
+            setErrMsg('')
             setVal(x => (x.length >= 4 ? x : x + k))
           }}
-          onDelete={() => setVal(x => x.slice(0, -1))}
+          onDelete={() => {
+            if (disabled || isLocked) return
+            setVal(x => x.slice(0, -1))
+          }}
         />
       </div>
     </div>
@@ -536,14 +646,24 @@ export function ReceiptSheet({
   title,
   rows,
   foot,
+  shareText,
   onClose,
 }: {
   title: string
   rows: [string, string][]
   foot: string[]
+  shareText?: string
   onClose: () => void
 }) {
-  const { showToast } = useApp()
+  const { t, showToast } = useApp()
+  const handleShare = () => {
+    const text = shareText ?? rows.map(([k, v]) => `${k}: ${v}`).join('\n')
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {})
+    }
+    showToast(t.sharedWhatsappToast)
+  }
+
   return (
     <Sheet title={title} onClose={onClose}>
       <div className="tirilla">
@@ -565,16 +685,21 @@ export function ReceiptSheet({
           ))}
         </div>
       </div>
-      <Button
-        kind="sec"
-        icon={<Download size={18} />}
-        onClick={() => {
-          showToast('Comprobante guardado')
-          onClose()
-        }}
-      >
-        Guardar imagen
-      </Button>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Button icon={<MessageCircle size={18} />} onClick={handleShare}>
+          {t.shareWhatsapp}
+        </Button>
+        <Button
+          kind="sec"
+          icon={<Download size={18} />}
+          onClick={() => {
+            showToast(t.savedImageToast)
+            onClose()
+          }}
+        >
+          {t.saveImage}
+        </Button>
+      </div>
     </Sheet>
   )
 }

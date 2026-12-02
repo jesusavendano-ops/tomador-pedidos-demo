@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Bell, CheckCircle2, Globe, Lock, LogOut, Mail, MessageCircle, Phone, XCircle } from 'lucide-react'
+import { Bell, CheckCircle2, Globe, Lock, Mail, MessageCircle, Phone, Smartphone, XCircle } from 'lucide-react'
 import { SELLER, SUPPORT } from '../data'
 import {
-  Button,
-  ConfirmModal,
   Empty,
   Header,
   MenuRow,
@@ -53,13 +51,12 @@ export function NoticesScreen() {
   )
 }
 
-/* ---------- Ajustes limpios del vendedor ---------- */
+/* ---------- Ajustes limpios del vendedor (TP_PIN_07, TP_AJU_01) ---------- */
 export function SettingsScreen() {
-  const { t, lang, setLang, pin, setPin, setLinked, replace, showToast } = useApp()
+  const { t, lang, setLang, pin, setPin, showToast } = useApp()
   const [pinModal, setPinModal] = useState(false)
-  const [pinStep, setPinStep] = useState<'new' | 'repeat'>('new')
+  const [pinStep, setPinStep] = useState<'current' | 'create' | 'repeat'>('current')
   const [tempPin, setTempPin] = useState('')
-  const [unlinkModal, setUnlinkModal] = useState(false)
 
   return (
     <div className="screen">
@@ -70,7 +67,7 @@ export function SettingsScreen() {
           title={t.myPinTitle}
           sub={pin ? t.myPinSubSet : t.myPinSubUnset}
           onClick={() => {
-            setPinStep('new')
+            setPinStep(pin ? 'current' : 'create')
             setTempPin('')
             setPinModal(true)
           }}
@@ -82,6 +79,18 @@ export function SettingsScreen() {
           onClick={() => setLang(lang === 'es' ? 'zh' : 'es')}
         />
 
+        <div className="lrow static">
+          <span className="menu-ic">
+            <Smartphone size={20} />
+          </span>
+          <span className="lrow-tx">
+            <b>{t.phoneTitle}</b>
+            <span>
+              {SELLER.phone} · {t.phoneLockedNote}
+            </span>
+          </span>
+        </div>
+
         <h2 className="label">{t.supportTitle}</h2>
         <div className="form-card">
           <MenuRow
@@ -90,13 +99,19 @@ export function SettingsScreen() {
             sub={SUPPORT.whatsapp}
             right={<span />}
           />
-          <MenuRow icon={<Phone size={18} />} title="Teléfono" sub={SUPPORT.phone} right={<span />} />
-          <MenuRow icon={<Mail size={18} />} title="Correo" sub={SUPPORT.email} right={<span />} />
+          <MenuRow
+            icon={<Phone size={18} />}
+            title={t.supportPhoneLabel}
+            sub={SUPPORT.phone}
+            right={<span />}
+          />
+          <MenuRow
+            icon={<Mail size={18} />}
+            title={t.supportEmailLabel}
+            sub={SUPPORT.email}
+            right={<span />}
+          />
         </div>
-
-        <Button kind="danger" icon={<LogOut size={18} />} onClick={() => setUnlinkModal(true)}>
-          {t.unlinkBtn}
-        </Button>
 
         <p className="note" style={{ marginTop: 8 }}>
           {SELLER.name} · {SELLER.distName} · Mi Flux Vendedor
@@ -106,10 +121,19 @@ export function SettingsScreen() {
       {pinModal && (
         <Sheet title={t.myPinTitle} onClose={() => setPinModal(false)}>
           <PinPad
-            label={pinStep === 'new' ? t.newPin : t.repeatPin}
-            expectedPin={pinStep === 'repeat' ? tempPin : null}
+            mode={pinStep === 'current' ? 'verify' : pinStep}
+            label={
+              pinStep === 'current'
+                ? t.currentPin
+                : pinStep === 'create'
+                  ? t.newPin
+                  : t.repeatPin
+            }
+            expectedPin={pinStep === 'current' ? pin : pinStep === 'repeat' ? tempPin : null}
             onOk={entered => {
-              if (pinStep === 'new') {
+              if (pinStep === 'current') {
+                setPinStep('create')
+              } else if (pinStep === 'create') {
                 setTempPin(entered)
                 setPinStep('repeat')
               } else {
@@ -120,21 +144,6 @@ export function SettingsScreen() {
             }}
           />
         </Sheet>
-      )}
-
-      {unlinkModal && (
-        <ConfirmModal
-          title={t.unlinkTitle}
-          body={t.unlinkSub}
-          yes={t.unlinkBtn}
-          no={t.cancel}
-          onYes={() => {
-            setUnlinkModal(false)
-            setLinked(false)
-            replace({ name: 'link' })
-          }}
-          onNo={() => setUnlinkModal(false)}
-        />
       )}
     </div>
   )

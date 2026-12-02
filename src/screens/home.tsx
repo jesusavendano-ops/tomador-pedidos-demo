@@ -1,17 +1,19 @@
 import { useRef, useState } from 'react'
-import { ChevronRight, Package, ShoppingCart, Store, UserCheck } from 'lucide-react'
-import { priceFor, productById, SELLER } from '../data'
-import { Button, Header, OrderStatusBadge } from '../components/ui'
+import { CheckCircle2, Package, Store, UserCheck } from 'lucide-react'
+import { INVITE_CODE, SELLER } from '../data'
+import { Banner, Button, Header, OrderStatusBadge, PinPad } from '../components/ui'
 import { useApp } from '../store'
 
-/* ---------- Vincular teléfono (6 dígitos) ---------- */
+/* ---------- 1. Vincular teléfono (6 dígitos) ---------- */
 export function LinkScreen() {
-  const { t, setLinked, replace, showToast } = useApp()
+  const { t, demo, setLinked, replace } = useApp()
   const [digits, setDigits] = useState(['', '', '', '', '', ''])
+  const [err, setErr] = useState('')
   const refs = useRef<(HTMLInputElement | null)[]>([])
   const ready = digits.every(Boolean)
 
   const setDigit = (idx: number, raw: string) => {
+    setErr('')
     const clean = raw.replace(/\D/g, '')
     if (clean.length > 1) {
       const next = [...digits]
@@ -30,6 +32,28 @@ export function LinkScreen() {
     next[idx] = clean
     setDigits(next)
     if (clean && idx < 5) refs.current[idx + 1]?.focus()
+  }
+
+  const handleLink = () => {
+    if (demo.inviteState === 'used') {
+      setErr(t.linkUsedCode)
+      return
+    }
+    if (demo.inviteState === 'expired') {
+      setErr(t.linkExpiredCode)
+      return
+    }
+    if (demo.inviteState === 'inactive') {
+      setErr(t.linkInactiveSeller)
+      return
+    }
+    const code = digits.join('')
+    if (code !== INVITE_CODE) {
+      setErr(t.linkWrongCode)
+      return
+    }
+    setLinked(true)
+    replace({ name: 'linkWelcome' })
   }
 
   return (
@@ -63,14 +87,13 @@ export function LinkScreen() {
           ))}
         </div>
 
-        <Button
-          disabled={!ready}
-          onClick={() => {
-            setLinked(true)
-            showToast('Teléfono vinculado a AF CSA')
-            replace({ name: 'home' })
-          }}
-        >
+        {err && (
+          <div style={{ width: '100%' }}>
+            <Banner tone="bad">{err}</Banner>
+          </div>
+        )}
+
+        <Button disabled={!ready} onClick={handleLink}>
           {t.linkBtn}
         </Button>
 
@@ -82,11 +105,99 @@ export function LinkScreen() {
   )
 }
 
-/* ---------- Inicio del Vendedor ---------- */
+/* ---------- 2. Confirmación de vinculación (TP_VIN_01) ---------- */
+export function LinkWelcomeScreen() {
+  const { t, replace } = useApp()
+  return (
+    <div className="screen">
+      <main className="link-screen">
+        <span className="res-ic tone-ok pop">
+          <CheckCircle2 size={42} />
+        </span>
+        <h1 className="q" style={{ marginTop: 8, maxWidth: 300 }}>
+          {t.linkSuccessHello(SELLER.name, SELLER.distName)}
+        </h1>
+        <p className="muted" style={{ maxWidth: 290 }}>
+          {t.linkSuccessSub}
+        </p>
+        <Button onClick={() => replace({ name: 'setupPin' })}>{t.continueBtn}</Button>
+      </main>
+    </div>
+  )
+}
+
+/* ---------- 3. Crear PIN obligatorio tras vincular (TP_PIN_01, 02, 03) ---------- */
+export function SetupPinScreen() {
+  const { t, setPin, replace, showToast } = useApp()
+  const [step, setStep] = useState<'create' | 'repeat'>('create')
+  const [firstPin, setFirstPin] = useState('')
+
+  return (
+    <div className="screen">
+      <main className="link-screen">
+        <span className="splash-logo">flux</span>
+        <h1 className="q">{t.setupPinTitle}</h1>
+        <p className="muted" style={{ maxWidth: 290 }}>
+          {t.setupPinSub}
+        </p>
+
+        <div style={{ width: '100%', marginTop: 8 }}>
+          <PinPad
+            mode={step}
+            label={step === 'create' ? t.newPin : t.repeatPin}
+            expectedPin={step === 'repeat' ? firstPin : null}
+            onOk={entered => {
+              if (step === 'create') {
+                setFirstPin(entered)
+                setStep('repeat')
+              } else {
+                setPin(entered)
+                showToast(t.pinSaved)
+                replace({ name: 'home' })
+              }
+            }}
+          />
+        </div>
+      </main>
+    </div>
+  )
+}
+
+/* ---------- 4. Pedir PIN al abrir/recargar la app (TP_PIN_04, 05) ---------- */
+export function UnlockPinScreen() {
+  const { t, pin, replace } = useApp()
+
+  return (
+    <div className="screen">
+      <main className="link-screen">
+        <span className="splash-logo">flux</span>
+        <span className="badge tone-info">
+          {SELLER.name} · {SELLER.distName}
+        </span>
+        <h1 className="q" style={{ marginTop: 8 }}>
+          {t.enterPinTitle}
+        </h1>
+        <p className="muted" style={{ maxWidth: 280 }}>
+          {t.enterPinSub}
+        </p>
+
+        <div style={{ width: '100%', marginTop: 8 }}>
+          <PinPad
+            mode="verify"
+            label={t.enterPinTitle}
+            expectedPin={pin}
+            onOk={() => replace({ name: 'home' })}
+          />
+        </div>
+      </main>
+    </div>
+  )
+}
+
+/* ---------- Inicio del Vendedor (TP_COM_09: saludo, Armar pedido y recientes) ---------- */
 export function HomeScreen() {
-  const { t, money, go, goTab, carts, orders, commerceById, setActiveCommerceId } = useApp()
-  const openIds = Object.keys(carts)
-  const recentOrders = orders.slice(0, 3)
+  const { t, money, go, goTab, orders, commerceById } = useApp()
+  const recentOrders = orders.slice(0, 4)
 
   return (
     <div className="screen">
@@ -107,72 +218,12 @@ export function HomeScreen() {
           <button
             type="button"
             className="seller-hero-cta"
-            onClick={() => go({ name: 'pick' })}
+            onClick={() => goTab('order')}
           >
             <Store size={20} />
             <span>{t.startOrderBtn}</span>
           </button>
         </section>
-
-        <div className="sec-row">
-          <h2 className="label">{t.openCartsTitle}</h2>
-          {openIds.length > 0 && (
-            <span className="badge tone-info">{openIds.length}</span>
-          )}
-        </div>
-
-        {openIds.length === 0 ? (
-          <div className="banner tone-info">
-            <span className="banner-ic">
-              <ShoppingCart size={18} />
-            </span>
-            <div className="banner-tx">
-              <span>{t.openCartsEmpty}</span>
-            </div>
-          </div>
-        ) : (
-          <ul className="list">
-            {openIds.map(cid => {
-              const c = commerceById(cid)
-              if (!c) return null
-              const lines = carts[cid] ?? []
-              const inLines = lines.filter(l => !productById(l.productId).out)
-              const outCount = lines.length - inLines.length
-              const subtotal = inLines.reduce(
-                (sum, l) => sum + priceFor(productById(l.productId), l.qty).total,
-                0
-              )
-              return (
-                <li key={cid}>
-                  <button
-                    type="button"
-                    className="lrow"
-                    onClick={() => {
-                      setActiveCommerceId(cid)
-                      go({ name: 'cart', commerceId: cid })
-                    }}
-                  >
-                    <span className="menu-ic">
-                      <ShoppingCart size={18} />
-                    </span>
-                    <span className="lrow-tx">
-                      <b>{c.nombre}</b>
-                      <span>
-                        {t.productsCount(String(inLines.length))} · {money(subtotal)}
-                      </span>
-                      {outCount > 0 && (
-                        <span className="mini-warn" style={{ alignSelf: 'flex-start', marginTop: 2 }}>
-                          {t.hasOutItems(String(outCount))}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronRight size={18} className="muted" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
 
         <div className="sec-row">
           <h2 className="label">{t.recentOrdersTitle}</h2>
@@ -205,7 +256,11 @@ export function HomeScreen() {
                         {o.num} · {o.at} · {money(o.total)}
                       </span>
                     </span>
-                    <OrderStatusBadge status={o.status} />
+                    <OrderStatusBadge
+                      status={o.status}
+                      dispatchedAt={o.dispatchedAt}
+                      cancelReason={o.cancelReason}
+                    />
                   </button>
                 </li>
               )

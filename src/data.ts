@@ -14,23 +14,25 @@ export interface Product {
   regular: number
   deal: number
   tiers: Tier[]
+  minQty?: number
   out?: boolean
   isNew?: boolean
   expires: string
   img?: string
 }
 
-export type StoreStatus = 'vinculado' | 'propuesto' | 'rechazado' | 'retirado' | 'libre'
+export type StoreStatus = 'vinculado' | 'propuesto' | 'rechazado' | 'retirado' | 'libre' | 'por_validar'
 
 export interface Commerce {
   id: string
   nombre: string
-  flux: string       // ej. FLX-599999
+  flux: string       // ej. FLX-599999 (vacío en tienda nueva por validar)
   codigoDist: string // código de cliente en AF CSA, ej. C-0412
   ruc: string
   dv: string
   ciudad: string
   distanciaM?: number // metros para "Cerca de ti"
+  gpsAccuracyM?: number // precisión guardada de la ubicación de la tienda
   contacto: string
   wa: string
   estado: StoreStatus
@@ -44,15 +46,17 @@ export interface Commerce {
 }
 
 export type OrderStatus = 0 | 1 | 2 | 3 | 4
-// 0: Creado (Recibido por AF CSA)
-// 1: En proceso (Preparando)
-// 2: Despachado (En camino)
+// 0: Con tu mayorista
+// 1: Tu mayorista lo está preparando
+// 2: En camino desde las HH:MM
 // 3: Entregado
 // 4: Cancelado
 
 export interface OrderLine {
   productId: string
   qty: number
+  addedPrice?: number
+  addedAt?: number
 }
 
 export interface Order {
@@ -61,6 +65,8 @@ export interface Order {
   commerceId: string
   at: string
   status: OrderStatus
+  dispatchedAt?: string
+  cancelReason?: string
   lines: OrderLine[]
   total: number
   hist: string[]
@@ -82,12 +88,14 @@ export interface Correction {
   at: string
 }
 
+export const INVITE_CODE = '482910'
+
 export const SELLER = {
   name: 'Jorge Colombo',
   role: 'Vendedor',
   distId: 'afcsa',
   distName: 'AF CSA',
-  distMin: 25,
+  distMin: 50,
   phone: '+507 6022-1429',
 }
 
@@ -156,6 +164,7 @@ export const PRODUCTS: Product[] = [
     regular: 21.75,
     deal: 18.75,
     tiers: [{ buy: 6, free: 1 }],
+    minQty: 6,
     expires: '2026-12-31',
     img: PROTO_PHOTOS['kitty-palo'],
   },
@@ -181,6 +190,7 @@ export const PRODUCTS: Product[] = [
     regular: 18.00,
     deal: 15.43,
     tiers: [{ buy: 6, free: 1 }],
+    minQty: 6,
     expires: '2026-12-31',
     img: PROTO_PHOTOS['nathu'],
   },
@@ -250,20 +260,14 @@ export const PRODUCTS: Product[] = [
 
 export const productById = (id: string) => PRODUCTS.find(p => p.id === id)!
 
-export function priceFor(p: Product, qty: number) {
-  if (qty <= 0) return { total: 0, inDeal: 0, noDeal: 0, free: 0, unitAvg: p.deal }
+export function priceFor(p: Product, qty: number, overrideDeal?: number) {
+  const unitPrice = overrideDeal ?? p.deal
+  if (qty <= 0) return { total: 0, inDeal: 0, noDeal: 0, free: 0, receive: 0, unitAvg: unitPrice }
   const base = p.tiers[0]
-  if (base && base.buy > 0) {
-    const groups = Math.floor(qty / base.buy)
-    const inDeal = groups * base.buy
-    const noDeal = qty - inDeal
-    const free = groups * base.free
-    const total = Math.round((inDeal * p.deal + noDeal * p.regular) * 100) / 100
-    const receive = qty + free
-    return { total, inDeal, noDeal, free, receive, unitAvg: total / receive }
-  }
-  const total = Math.round(qty * p.deal * 100) / 100
-  return { total, inDeal: qty, noDeal: 0, free: 0, receive: qty, unitAvg: p.deal }
+  const free = base && base.buy > 0 ? Math.floor(qty / base.buy) * base.free : 0
+  const total = Math.round(qty * unitPrice * 100) / 100
+  const receive = qty + free
+  return { total, inDeal: qty, noDeal: 0, free, receive, unitAvg: receive > 0 ? total / receive : unitPrice }
 }
 
 export const INITIAL_COMMERCES: Commerce[] = [
@@ -291,6 +295,7 @@ export const INITIAL_COMMERCES: Commerce[] = [
     dv: '45',
     ciudad: 'San Miguelito',
     distanciaM: 280,
+    gpsAccuracyM: 45,
     contacto: 'Rosa Pérez',
     wa: '+507 6611-2034',
     estado: 'vinculado',
@@ -362,33 +367,34 @@ export const INITIAL_COMMERCES: Commerce[] = [
 
 export const INITIAL_CARTS: Record<string, OrderLine[]> = {
   c1: [
-    { productId: 'aguazul', qty: 1 },
-    { productId: 'supercat', qty: 3 },
-    { productId: 'fa-adulto', qty: 6 },
-    { productId: 'fa-cachorro', qty: 1 },
+    { productId: 'aguazul', qty: 1, addedPrice: 7.20 },
+    { productId: 'supercat', qty: 3, addedPrice: 1.50 },
+    { productId: 'fa-adulto', qty: 6, addedPrice: 24.81 },
+    { productId: 'fa-cachorro', qty: 1, addedPrice: 28.24 },
   ],
 }
 
 export const INITIAL_ORDERS: Order[] = [
   {
-    id: 'ord-1039',
-    num: 'PD-1039',
+    id: 'ord-10420',
+    num: 'PD-10420',
     commerceId: 'c3',
     at: '26 nov, 4:12 p. m.',
     status: 0,
     lines: [
-      { productId: 'kitty-chich', qty: 2 },
+      { productId: 'kitty-chich', qty: 3 },
       { productId: 'chao', qty: 5 },
     ],
-    total: Math.round((2 * 18.0 + 5 * 1.95) * 100) / 100,
+    total: Math.round((3 * 18.0 + 5 * 1.95) * 100) / 100,
     hist: ['Creado por Jorge Colombo con su PIN'],
   },
   {
-    id: 'ord-1038',
-    num: 'PD-1038',
+    id: 'ord-10419',
+    num: 'PD-10419',
     commerceId: 'c2',
     at: '25 nov, 10:40 a. m.',
     status: 2,
+    dispatchedAt: '10:40',
     lines: [
       { productId: 'quanty', qty: 10 },
       { productId: 'nathu', qty: 6 },
