@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Camera, CheckCircle2, MapPin, PlusCircle, Search, ShoppingCart, Store, X } from 'lucide-react'
+import { Camera, CheckCircle2, ChevronRight, MapPin, Plus, Search, ShoppingCart, Store, X } from 'lucide-react'
 import { priceFor, SELLER, type Commerce } from '../data'
 import {
   Banner,
@@ -222,17 +222,22 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
             )}
           </>
         )}
+      </main>
 
-        {demo.proposeEnabled && (
-          <button type="button" className="dash-card" onClick={() => go({ name: 'newStore' })}>
-            <PlusCircle size={22} />
-            <div>
+      {demo.proposeEnabled && (
+        <footer className="foot store-new-foot">
+          <button type="button" className="new-store-cta" onClick={() => go({ name: 'newStore' })}>
+            <span className="new-store-cta-ic" aria-hidden>
+              <Plus size={20} strokeWidth={2.5} />
+            </span>
+            <span className="new-store-cta-tx">
               <b>{t.proposeNewTitle}</b>
               <span>{t.proposeNewSub}</span>
-            </div>
+            </span>
+            <ChevronRight size={18} className="new-store-cta-arr" aria-hidden />
           </button>
-        )}
-      </main>
+        </footer>
+      )}
 
       {gpsAskStore && (
         <Sheet title={t.gpsAskTitle} onClose={() => {
