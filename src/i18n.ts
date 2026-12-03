@@ -47,6 +47,7 @@ const ES = {
   pinSaved: 'Tu PIN quedó guardado',
 
   // Inicio
+  sellerRole: 'Vendedor',
   greeting: 'Listo para tomar pedidos',
   startOrderBtn: 'Armar pedido',
   openCartsTitle: 'Carritos abiertos',
@@ -78,6 +79,25 @@ const ES = {
   stRechazado: 'Rechazado',
   stRetirado: 'Retirado',
   stLibre: 'Proponer',
+  proposeSheetTitle: (dist: string) => `Proponer a ${dist}`,
+  proposeSheetBody: (name: string, dist: string, auto: boolean) =>
+    `${name} ya está en Flux, pero aún no forma parte de la cartera de ${dist}. ${
+      auto ? 'Se vinculará al instante.' : 'Puedes armar el carrito mientras lo aprueban.'
+    }`,
+  proposeAndOpenCatalog: 'Proponer y abrir catálogo',
+  missingProposeContact: 'Escribe quién compra y su WhatsApp.',
+  proposeAutoApprovedToast: (name: string) => `Listo, ya puedes pedir para ${name}.`,
+  proposedToast: (dist: string) => `Propuesto a ${dist}. Ya puedes armar su carrito.`,
+  rejectedBannerT: 'Comercio no vinculado',
+  rejectedBannerB: (dist: string, reason: string) =>
+    `${dist} indicó: ${reason}. No se pueden enviar pedidos para esta tienda.`,
+  noReasonSpecified: 'Sin motivo especificado',
+  retiredBannerT: 'Comercio retirado',
+  retiredBannerB: (dist: string, reason?: string) =>
+    reason
+      ? `${dist} retiró este comercio de su cartera (${reason}). No se pueden enviar pedidos para esta tienda.`
+      : `${dist} retiró este comercio de su cartera. No se pueden enviar pedidos para esta tienda.`,
+  retiredStoreToast: (dist: string) => `${dist} retiró este comercio de su cartera.`,
 
   // Nuevo comercio
   newStoreTitle: 'Nuevo comercio',
@@ -113,6 +133,17 @@ const ES = {
   storeSentToFlux: 'Enviada a Flux para validar',
   storeSentToFluxSub: 'Ya puedes armar y confirmar el pedido en esta visita.',
   missingStoreFields: 'Completa letrero, quien compra y WhatsApp.',
+  errRuc: 'Escribe el RUC',
+  errDv: 'Falta DV',
+  errSignName: 'Escribe el nombre del letrero',
+  errBuyerName: 'Escribe quién compra',
+  errWhatsapp: 'Escribe el número de WhatsApp',
+  rucPh: 'Ej. 8-301-7782',
+  signNamePh: 'Ej. Minisúper La Fe',
+  buyerNamePh: 'Ej. Kevin Morales',
+  buyerNamePh2: 'Ej. María Chen',
+  bizTypes: ['Tienda o minisúper', 'Abarrotería', 'Farmacia', 'Kiosco', 'Otro'],
+  continueToPhoto: 'Continuar a foto',
 
   // Catálogo
   buildingFor: 'ARMANDO PARA',
@@ -177,10 +208,13 @@ const ES = {
     `El precio de ${name} cambió de ${oldP} a ${newP}`,
   becameOutMsg: (name: string) => `${name} se agotó desde que armaste el carrito`,
   expiredCartNotice: 'Se quitaron productos con más de 15 días sin enviarse.',
+  noExpiredCartLines: 'No hay líneas en carritos para vencer.',
   sendOrderBtn: (total: string) => `Confirmar pedido · ${total}`,
   confirmOrderBtn: 'Confirmar pedido',
   payOnDelivery: 'La tienda paga al recibir o con su saldo',
   waitingApprovalNote: (dist: string) => `Esperando aprobación de ${dist} para poder enviar`,
+  rejectedOrderNote: (dist: string) => `${dist} no vinculó este comercio`,
+  retiredOrderNote: (dist: string) => `${dist} retiró este comercio de su cartera`,
   confirmOrderTitle: 'Confirmar frente al tendero',
   orderFor: (name: string) => `Pedido para ${name}`,
   typePinToConfirm: 'Escribe tu PIN de 4 dígitos para confirmar',
@@ -212,6 +246,13 @@ const ES = {
   saveImage: 'Guardar imagen',
   savedImageToast: 'Comprobante guardado',
   orderReceipt: 'Comprobante de pedido',
+  rcOrder: 'Pedido',
+  rcWholesaler: 'Mayorista',
+  rcStore: 'Comercio',
+  rcDate: 'Fecha',
+  rcSeller: 'Vendedor',
+  rcGift: '  Regalo',
+  rcTotal: 'Total',
   repeatOrder: 'Repetir pedido en carrito',
   repeatOrderDone: 'Productos cargados al carrito',
   backToCatalog: 'Seguir pidiendo',
@@ -221,10 +262,22 @@ const ES = {
   reportTitle: 'Corregir comercio',
   reportSub: (name: string) => `Sobre ${name}. Flux revisa los cambios y te responde en Avisos.`,
   reportWhat: '¿Qué pasó?',
+  reportTypes: [
+    'Cambió de nombre',
+    'Cerró',
+    'Ahora es otro negocio',
+    'Cambió el RUC',
+    'Tiene otro dueño',
+    'Otra cosa',
+  ],
   reportDesc: 'Cuéntalo en pocas palabras *',
+  reportDescPh: 'Ej. Ahora se llama Minisúper El Faro...',
+  reportMissing: 'Elige qué pasó y cuéntalo en pocas palabras.',
   reportOpt: 'Datos sugeridos (opcional)',
   reportSend: 'Enviar reporte a Flux',
   reportSent: 'Reporte enviado a Flux. Te responderán en Avisos.',
+  reportsSentTitle: 'Reportes enviados',
+  reportStatusOpen: 'Abierto',
 
   // Avisos
   noticesEmptyT: 'Sin avisos por ahora',
@@ -240,6 +293,7 @@ const ES = {
   supportTitle: 'Atención al cliente Flux',
   supportPhoneLabel: 'Teléfono',
   supportEmailLabel: 'Correo',
+  sellerAppFooter: 'Mi Flux Vendedor',
   offlineT: 'Sin conexión a internet',
   offlineB: 'Reconéctate para confirmar el pedido.',
   retry: 'Reintentar',
@@ -292,6 +346,7 @@ const ZH: typeof ES = {
   pinSaved: 'PIN 码已保存',
 
   // Inicio
+  sellerRole: '业务员',
   greeting: '准备开始接单',
   startOrderBtn: '开始下单',
   openCartsTitle: '待提交购物车',
@@ -323,6 +378,25 @@ const ZH: typeof ES = {
   stRechazado: '已拒绝',
   stRetirado: '已移出',
   stLibre: '推荐',
+  proposeSheetTitle: (dist: string) => `向 ${dist} 推荐商户`,
+  proposeSheetBody: (name: string, dist: string, auto: boolean) =>
+    `${name} 已在 Flux 登记，但尚未加入 ${dist} 的客户列表。${
+      auto ? '提交后将立即绑定。' : '审核期间您可先为其配货。'
+    }`,
+  proposeAndOpenCatalog: '推荐并打开商品目录',
+  missingProposeContact: '请填写采购联系人和 WhatsApp。',
+  proposeAutoApprovedToast: (name: string) => `已完成，现在可以为 ${name} 下单。`,
+  proposedToast: (dist: string) => `已推荐给 ${dist}，现在可以为其配货。`,
+  rejectedBannerT: '商户未绑定',
+  rejectedBannerB: (dist: string, reason: string) =>
+    `${dist} 说明：${reason}。无法为该商户提交订单。`,
+  noReasonSpecified: '未说明原因',
+  retiredBannerT: '商户已移出',
+  retiredBannerB: (dist: string, reason?: string) =>
+    reason
+      ? `${dist} 已将该商户移出客户列表（${reason}）。无法为该商户提交订单。`
+      : `${dist} 已将该商户移出客户列表。无法为该商户提交订单。`,
+  retiredStoreToast: (dist: string) => `${dist} 已将该商户移出客户列表。`,
 
   // Nuevo comercio
   newStoreTitle: '登记新商户',
@@ -358,6 +432,17 @@ const ZH: typeof ES = {
   storeSentToFlux: '已提交至 Flux 核验',
   storeSentToFluxSub: '本次拜访即可直接下单并确认订单。',
   missingStoreFields: '请填写招牌名称、采购联系人和 WhatsApp。',
+  errRuc: '请输入 RUC 税号',
+  errDv: '请输入 DV 校验码',
+  errSignName: '请填写门店招牌名称',
+  errBuyerName: '请填写采购联系人',
+  errWhatsapp: '请填写 WhatsApp 号码',
+  rucPh: '例如：8-301-7782',
+  signNamePh: '例如：好运迷你超市',
+  buyerNamePh: '例如：陈伟',
+  buyerNamePh2: '例如：陈玛丽',
+  bizTypes: ['便利店 / 迷你超市', '杂货店', '药房', '小卖部', '其他'],
+  continueToPhoto: '继续拍摄门头照',
 
   // Catálogo
   buildingFor: '正在下单',
@@ -422,10 +507,13 @@ const ZH: typeof ES = {
     `${name} 的价格已从 ${oldP} 调整为 ${newP}`,
   becameOutMsg: (name: string) => `${name} 自加入购物车后已售罄`,
   expiredCartNotice: '已自动清除超过 15 天未提交的商品。',
+  noExpiredCartLines: '购物车中没有可过期的商品。',
   sendOrderBtn: (total: string) => `确认订单 · ${total}`,
   confirmOrderBtn: '确认订单',
   payOnDelivery: '商户可货到付款或使用余额支付',
   waitingApprovalNote: (dist: string) => `等待 ${dist} 审核通过后方可提交`,
+  rejectedOrderNote: (dist: string) => `${dist} 未绑定该商户`,
+  retiredOrderNote: (dist: string) => `${dist} 已将该商户移出客户列表`,
   confirmOrderTitle: '与店主当面确认',
   orderFor: (name: string) => `${name} 的订单`,
   typePinToConfirm: '请输入 4 位 PIN 码以确认订单',
@@ -452,6 +540,13 @@ const ZH: typeof ES = {
   saveImage: '保存图片',
   savedImageToast: '回执单已保存',
   orderReceipt: '下单回执单',
+  rcOrder: '订单号',
+  rcWholesaler: '批发商',
+  rcStore: '商户',
+  rcDate: '日期',
+  rcSeller: '业务员',
+  rcGift: '  赠品',
+  rcTotal: '合计',
   repeatOrder: '再来一单',
   repeatOrderDone: '已将商品加入购物车',
   backToCatalog: '继续下单',
@@ -461,10 +556,15 @@ const ZH: typeof ES = {
   reportTitle: '纠错商户信息',
   reportSub: (name: string) => `关于 ${name}。Flux 审核后将在通知中回复您。`,
   reportWhat: '出了什么问题？',
+  reportTypes: ['已更名', '已关门', '已改为其他生意', '税号（RUC）已变更', '已换老板', '其他问题'],
   reportDesc: '请简短说明 *',
+  reportDescPh: '例如：现在改名为灯塔迷你超市...',
+  reportMissing: '请选择问题类型并简短说明。',
   reportOpt: '建议修改内容（选填）',
   reportSend: '提交给 Flux',
   reportSent: '已提交给 Flux，结果将在通知中反馈。',
+  reportsSentTitle: '已提交的纠错',
+  reportStatusOpen: '处理中',
 
   // Avisos
   noticesEmptyT: '暂无通知',
@@ -480,6 +580,7 @@ const ZH: typeof ES = {
   supportTitle: 'Flux 客服支持',
   supportPhoneLabel: '电话',
   supportEmailLabel: '邮箱',
+  sellerAppFooter: 'Mi Flux 业务员端',
   offlineT: '无网络连接',
   offlineB: '请重新联网后再确认订单。',
   retry: '重试',

@@ -211,7 +211,7 @@ export function HomeScreen() {
             <div className="seller-hero-meta">
               <b>{SELLER.name}</b>
               <span>
-                {SELLER.role} · {t.greeting}
+                {t.sellerRole} · {t.greeting}
               </span>
             </div>
           </div>

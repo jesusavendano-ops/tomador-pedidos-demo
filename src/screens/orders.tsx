@@ -70,7 +70,12 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
     inLines.reduce((s, l) => s + priceFor(getProduct(l.productId), l.qty).total, 0)
   )
   const meetsMin = total >= SELLER.distMin
-  const canConfirm = demo.online && meetsMin && c.estado !== 'propuesto' && inLines.length > 0
+  const storeBlocked =
+    c.estado === 'propuesto' ||
+    c.estado === 'rechazado' ||
+    c.estado === 'retirado' ||
+    c.estado === 'libre'
+  const canConfirm = demo.online && meetsMin && !storeBlocked && inLines.length > 0
 
   const remove = (id: string, prevQty: number) => {
     setCartQty(commerceId, id, 0)
@@ -107,6 +112,21 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
         />
         <main className="body">
           {!demo.online && <OfflineBanner />}
+          {c.estado === 'propuesto' && (
+            <Banner tone="wait" title={t.proposedBannerT}>
+              {t.proposedBannerB}
+            </Banner>
+          )}
+          {c.estado === 'rechazado' && (
+            <Banner tone="bad" title={t.rejectedBannerT}>
+              {t.rejectedBannerB(SELLER.distName, c.motivo || t.noReasonSpecified)}
+            </Banner>
+          )}
+          {c.estado === 'retirado' && (
+            <Banner tone="bad" title={t.retiredBannerT}>
+              {t.retiredBannerB(SELLER.distName, c.motivo)}
+            </Banner>
+          )}
           {netDropErr && (
             <Banner
               tone="bad"
@@ -183,7 +203,7 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
               mode="verify"
               label={t.typePinToConfirm}
               expectedPin={pin}
-              disabled={!demo.online}
+              disabled={!demo.online || storeBlocked}
               onOk={() => executeSend()}
             />
           </Sheet>
@@ -202,6 +222,18 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
         {c.estado === 'propuesto' && (
           <Banner tone="wait" title={t.proposedBannerT}>
             {t.proposedBannerB}
+          </Banner>
+        )}
+
+        {c.estado === 'rechazado' && (
+          <Banner tone="bad" title={t.rejectedBannerT}>
+            {t.rejectedBannerB(SELLER.distName, c.motivo || t.noReasonSpecified)}
+          </Banner>
+        )}
+
+        {c.estado === 'retirado' && (
+          <Banner tone="bad" title={t.retiredBannerT}>
+            {t.retiredBannerB(SELLER.distName, c.motivo)}
           </Banner>
         )}
 
@@ -349,9 +381,13 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
           <p className="note center">
             {c.estado === 'propuesto'
               ? t.waitingApprovalNote(SELLER.distName)
-              : !demo.online
-                ? t.offlineB
-                : t.payOnDelivery}
+              : c.estado === 'rechazado'
+                ? t.rejectedOrderNote(SELLER.distName)
+                : c.estado === 'retirado'
+                  ? t.retiredOrderNote(SELLER.distName)
+                  : !demo.online
+                    ? t.offlineB
+                    : t.payOnDelivery}
           </p>
         </footer>
       )}
@@ -443,31 +479,31 @@ export function OrderDetailScreen({ id, justSent }: { id: string; justSent?: boo
   )
 
   const rows: [string, string][] = [
-    ['Pedido', o.num],
-    ['Mayorista', SELLER.distName],
-    ['Comercio', c?.nombre ?? '-'],
-    ['Fecha', o.at],
-    ['Vendedor', SELLER.name],
+    [t.rcOrder, o.num],
+    [t.rcWholesaler, SELLER.distName],
+    [t.rcStore, c?.nombre ?? '-'],
+    [t.rcDate, o.at],
+    [t.rcSeller, SELLER.name],
     ...o.lines.flatMap(l => {
       const p = getProduct(l.productId)
       const pr = priceFor(p, l.qty)
       return [
         [`${l.qty} × ${p.name}`, money(pr.total)] as [string, string],
-        ...(pr.free > 0 ? [['  Regalo', `+${pr.free}`] as [string, string]] : []),
+        ...(pr.free > 0 ? [[t.rcGift, `+${pr.free}`] as [string, string]] : []),
       ]
     }),
-    ['Total', money(o.total)],
+    [t.rcTotal, money(o.total)],
   ]
 
   const shareText = [
-    `Pedido ${o.num} · ${SELLER.distName}`,
-    `Comercio: ${c?.nombre ?? '-'}`,
+    `${t.rcOrder} ${o.num} · ${SELLER.distName}`,
+    `${t.rcStore}: ${c?.nombre ?? '-'}`,
     ...o.lines.map(l => {
       const p = getProduct(l.productId)
       const pr = priceFor(p, l.qty)
-      return `• ${l.qty} × ${p.name} (${money(pr.total)})${pr.free > 0 ? ` +${pr.free} gratis` : ''}`
+      return `• ${l.qty} × ${p.name} (${money(pr.total)})${pr.free > 0 ? ` ${t.gift(String(pr.free))}` : ''}`
     }),
-    `Total: ${money(o.total)}`,
+    `${t.rcTotal}: ${money(o.total)}`,
   ].join('\n')
 
   return (

@@ -356,12 +356,13 @@ export function Sheet({
   onClose: () => void
   children: ReactNode
 }) {
+  const { t } = useApp()
   return (
     <div className="modal-back sheet-back" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-hd">
           <b>{title}</b>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t.close}>
             <X size={20} />
           </button>
         </div>

@@ -114,7 +114,7 @@ export function SettingsScreen() {
         </div>
 
         <p className="note" style={{ marginTop: 8 }}>
-          {SELLER.name} · {SELLER.distName} · Mi Flux Vendedor
+          {SELLER.name} · {SELLER.distName} · {t.sellerAppFooter}
         </p>
       </main>
 

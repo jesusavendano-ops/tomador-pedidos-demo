@@ -583,9 +583,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
 
   const simulateExpiredCart = () => {
+    const hasAnyLines = Object.values(st.carts).some(lines => lines.length > 0)
+    if (!hasAnyLines) {
+      showToast(dict(st.lang).noExpiredCartLines)
+      return
+    }
     const now = Date.now()
     const expiredTs = now - FIFTEEN_DAYS_MS - 60_000
-    let removedAny = false
     setSt(prev => {
       const nextCarts: Record<string, OrderLine[]> = {}
       for (const [cid, lines] of Object.entries(prev.carts)) {
@@ -594,18 +598,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         )
         const kept = stamped.filter(l => {
           const isOld = typeof l.addedAt === 'number' && now - l.addedAt > FIFTEEN_DAYS_MS
-          if (isOld) removedAny = true
           return !isOld
         })
         if (kept.length > 0) nextCarts[cid] = kept
       }
       return { ...prev, carts: nextCarts }
     })
-    if (removedAny) {
-      showToast(dict(st.lang).expiredCartNotice)
-    } else {
-      showToast('No hay líneas en carritos para vencer')
-    }
+    showToast(dict(st.lang).expiredCartNotice)
   }
 
   const jumpToFlow = (flow: 'link' | 'setupPin' | 'unlockPin' | 'home') => {

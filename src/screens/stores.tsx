@@ -80,7 +80,7 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
       return
     }
     if (c.estado === 'retirado') {
-      showToast(`${SELLER.distName} retiró este comercio de su cartera.`)
+      showToast(t.retiredStoreToast(SELLER.distName))
       return
     }
     setContactName(c.contacto)
@@ -182,7 +182,11 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
                               {t.productsCount(String(inLines.length))} · {money(total)}
                             </span>
                           </span>
-                          <span className="badge tone-info">{t.seeCart}</span>
+                          {c.estado === 'rechazado' || c.estado === 'retirado' ? (
+                            <StoreStatusBadge estado={c.estado} />
+                          ) : (
+                            <span className="badge tone-info">{t.seeCart}</span>
+                          )}
                         </button>
                       </li>
                     )
@@ -266,13 +270,9 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
       )}
 
       {proposeModal && (
-        <Sheet title={`Proponer a ${SELLER.distName}`} onClose={() => setProposeModal(null)}>
+        <Sheet title={t.proposeSheetTitle(SELLER.distName)} onClose={() => setProposeModal(null)}>
           <p className="muted" style={{ fontSize: 14 }}>
-            <b>{proposeModal.nombre}</b> ya está en Flux, pero aún no forma
-            parte de la cartera de {SELLER.distName}.{' '}
-            {demo.autoApprove
-              ? 'Se vinculará al instante.'
-              : 'Puedes armar el carrito mientras lo aprueban.'}
+            {t.proposeSheetBody(proposeModal.nombre, SELLER.distName, demo.autoApprove)}
           </p>
           {!proposeModal.contacto && (
             <>
@@ -281,7 +281,7 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
                 <input
                   value={contactName}
                   onChange={e => setContactName(e.target.value)}
-                  placeholder="Ej. Kevin Morales"
+                  placeholder={t.buyerNamePh}
                 />
               </label>
               <label className="field">
@@ -298,7 +298,7 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
           <Button
             onClick={() => {
               if (!proposeModal.contacto && (!contactName.trim() || !contactWa.trim())) {
-                showToast('Escribe quién compra y su WhatsApp.')
+                showToast(t.missingProposeContact)
                 return
               }
               const updated = proposeExistingCommerce(
@@ -311,21 +311,20 @@ export function StorePickerScreen({ fromCatalog = false }: { fromCatalog?: boole
               go({ name: 'catalog', commerceId: updated.id })
               showToast(
                 updated.estado === 'vinculado'
-                  ? `Listo, ya puedes pedir para ${updated.nombre}.`
-                  : `Propuesto a ${SELLER.distName}. Ya puedes armar su carrito.`
+                  ? t.proposeAutoApprovedToast(updated.nombre)
+                  : t.proposedToast(SELLER.distName)
               )
             }}
           >
-            Proponer y abrir catálogo
+            {t.proposeAndOpenCatalog}
           </Button>
         </Sheet>
       )}
 
       {rejectedModal && (
         <Sheet title={rejectedModal.nombre} onClose={() => setRejectedModal(null)}>
-          <Banner tone="bad" title="Comercio no vinculado">
-            {SELLER.distName} indicó: {rejectedModal.motivo || 'Sin motivo especificado'}. No se
-            pueden enviar pedidos para esta tienda.
+          <Banner tone="bad" title={t.rejectedBannerT}>
+            {t.rejectedBannerB(SELLER.distName, rejectedModal.motivo || t.noReasonSpecified)}
           </Banner>
           <Button onClick={() => setRejectedModal(null)}>{t.understood}</Button>
         </Sheet>
@@ -358,7 +357,7 @@ export function NewStoreScreen() {
   const [pWa, setPWa] = useState('')
   const [nombre, setNombre] = useState('')
   const [razon, setRazon] = useState('')
-  const [tipo, setTipo] = useState('Tienda o minisúper')
+  const [tipoIdx, setTipoIdx] = useState(0)
   const [dir, setDir] = useState('')
   const [ciudad, setCiudad] = useState('Panamá')
   const [contacto, setContacto] = useState('')
@@ -376,8 +375,8 @@ export function NewStoreScreen() {
 
   const checkRuc = () => {
     const nextErrs: Record<string, string> = {}
-    if (!ruc.trim()) nextErrs.ruc = 'Escribe el RUC'
-    if (!dv.trim()) nextErrs.dv = 'Falta DV'
+    if (!ruc.trim()) nextErrs.ruc = t.errRuc
+    if (!dv.trim()) nextErrs.dv = t.errDv
     if (Object.keys(nextErrs).length > 0) {
       setErrs(nextErrs)
       return
@@ -416,7 +415,7 @@ export function NewStoreScreen() {
                     setRuc(e.target.value)
                     clearErr('ruc')
                   }}
-                  placeholder="Ej. 8-301-7782"
+                  placeholder={t.rucPh}
                 />
                 {errs.ruc && <span className="field-err">{errs.ruc}</span>}
               </label>
@@ -453,8 +452,12 @@ export function NewStoreScreen() {
               <StoreStatusBadge estado={match.estado} />
             </div>
             {match.estado === 'rechazado' ? (
-              <Banner tone="bad" title="Comercio no vinculado">
-                {SELLER.distName} indicó: {match.motivo || 'Sin motivo especificado'}.
+              <Banner tone="bad" title={t.rejectedBannerT}>
+                {t.rejectedBannerB(SELLER.distName, match.motivo || t.noReasonSpecified)}
+              </Banner>
+            ) : match.estado === 'retirado' ? (
+              <Banner tone="bad" title={t.retiredBannerT}>
+                {t.retiredBannerB(SELLER.distName, match.motivo)}
               </Banner>
             ) : match.estado === 'libre' ? (
               <>
@@ -465,7 +468,7 @@ export function NewStoreScreen() {
                       <input
                         value={pName}
                         onChange={e => setPName(e.target.value)}
-                        placeholder="Ej. Kevin Morales"
+                        placeholder={t.buyerNamePh}
                       />
                     </label>
                     <label className="field">
@@ -486,15 +489,15 @@ export function NewStoreScreen() {
                       return
                     }
                     if (!match.contacto && (!pName.trim() || !pWa.trim())) {
-                      showToast('Escribe quién compra y su WhatsApp.')
+                      showToast(t.missingProposeContact)
                       return
                     }
                     const updated = proposeExistingCommerce(match.id, pName.trim(), pWa.trim())
                     setActiveCommerceId(updated.id)
                     showToast(
                       updated.estado === 'vinculado'
-                        ? `Listo, ya puedes pedir para ${updated.nombre}.`
-                        : `Propuesto a ${SELLER.distName}. Ya puedes armar su carrito.`
+                        ? t.proposeAutoApprovedToast(updated.nombre)
+                        : t.proposedToast(SELLER.distName)
                     )
                     replace({ name: 'catalog', commerceId: updated.id })
                   }}
@@ -539,7 +542,7 @@ export function NewStoreScreen() {
                   setNombre(e.target.value)
                   clearErr('nombre')
                 }}
-                placeholder="Ej. Minisúper La Fe"
+                placeholder={t.signNamePh}
               />
               {errs.nombre && <span className="field-err">{errs.nombre}</span>}
             </label>
@@ -549,12 +552,12 @@ export function NewStoreScreen() {
             </label>
             <label className="field">
               <span>{t.bizTypeLabel}</span>
-              <select value={tipo} onChange={e => setTipo(e.target.value)}>
-                <option>Tienda o minisúper</option>
-                <option>Abarrotería</option>
-                <option>Farmacia</option>
-                <option>Kiosco</option>
-                <option>Otro</option>
+              <select value={tipoIdx} onChange={e => setTipoIdx(Number(e.target.value))}>
+                {t.bizTypes.map((label, idx) => (
+                  <option key={idx} value={idx}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="field">
@@ -573,7 +576,7 @@ export function NewStoreScreen() {
                   setContacto(e.target.value)
                   clearErr('contacto')
                 }}
-                placeholder="Ej. María Chen"
+                placeholder={t.buyerNamePh2}
               />
               {errs.contacto && <span className="field-err">{errs.contacto}</span>}
             </label>
@@ -593,9 +596,9 @@ export function NewStoreScreen() {
             <Button
               onClick={() => {
                 const nextErrs: Record<string, string> = {}
-                if (!nombre.trim()) nextErrs.nombre = 'Escribe el nombre del letrero'
-                if (!contacto.trim()) nextErrs.contacto = 'Escribe quién compra'
-                if (!wa.trim()) nextErrs.wa = 'Escribe el número de WhatsApp'
+                if (!nombre.trim()) nextErrs.nombre = t.errSignName
+                if (!contacto.trim()) nextErrs.contacto = t.errBuyerName
+                if (!wa.trim()) nextErrs.wa = t.errWhatsapp
                 if (Object.keys(nextErrs).length > 0) {
                   setErrs(nextErrs)
                   return
@@ -603,7 +606,7 @@ export function NewStoreScreen() {
                 setStep(2)
               }}
             >
-              Continuar a foto
+              {t.continueToPhoto}
             </Button>
           </section>
         )}
@@ -654,14 +657,7 @@ export function ReportStoreScreen({ commerceId }: { commerceId: string }) {
   const c = commerceById(commerceId)
   const [tipo, setTipo] = useState('')
   const [txt, setTxt] = useState('')
-  const tipos = [
-    'Cambió de nombre',
-    'Cerró',
-    'Ahora es otro negocio',
-    'Cambió el RUC',
-    'Tiene otro dueño',
-    'Otra cosa',
-  ]
+  const tipos = t.reportTypes
   const prev = corrections.filter(x => x.commerceId === commerceId)
 
   if (!c) return null
@@ -692,14 +688,14 @@ export function ReportStoreScreen({ commerceId }: { commerceId: string }) {
           <textarea
             value={txt}
             onChange={e => setTxt(e.target.value)}
-            placeholder="Ej. Ahora se llama Minisúper El Faro..."
+            placeholder={t.reportDescPh}
           />
         </label>
 
         <Button
           onClick={() => {
             if (!tipo || !txt.trim()) {
-              showToast('Elige qué pasó y cuéntalo en pocas palabras.')
+              showToast(t.reportMissing)
               return
             }
             addCorrection(c.id, tipo, txt.trim())
@@ -712,7 +708,7 @@ export function ReportStoreScreen({ commerceId }: { commerceId: string }) {
 
         {prev.length > 0 && (
           <>
-            <h2 className="label">Reportes enviados</h2>
+            <h2 className="label">{t.reportsSentTitle}</h2>
             <ul className="list">
               {prev.map(x => (
                 <li key={x.id} className="lrow static">
@@ -722,7 +718,7 @@ export function ReportStoreScreen({ commerceId }: { commerceId: string }) {
                       {x.txt} · {x.at}
                     </span>
                   </span>
-                  <span className="badge tone-info">Abierto</span>
+                  <span className="badge tone-info">{t.reportStatusOpen}</span>
                 </li>
               ))}
             </ul>
