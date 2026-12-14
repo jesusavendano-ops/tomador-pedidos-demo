@@ -20,13 +20,13 @@ import {
   Header,
   MinOrderBar,
   OfflineBanner,
-  OrderStatusBadge,
   PinPad,
   PromoIcon,
   ReceiptSheet,
   Sheet,
   Timeline,
 } from '../components/ui'
+import { OrderCard } from '../components/OrderCard'
 import { useApp } from '../store'
 import { ArmandoStrip } from './catalog'
 
@@ -408,7 +408,7 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
 
 /* ---------- Pedidos (TP_COM_09: solo pedidos enviados) ---------- */
 export function OrdersScreen() {
-  const { t, money, orders, commerceById, go, goTab } = useApp()
+  const { t, orders, goTab } = useApp()
 
   return (
     <div className="screen">
@@ -429,35 +429,7 @@ export function OrdersScreen() {
           </Empty>
         ) : (
           <ul className="list">
-            {orders.map(o => {
-              const c = commerceById(o.commerceId)
-              return (
-                <li key={o.id}>
-                  <button
-                    type="button"
-                    className="lrow"
-                    onClick={() => go({ name: 'orderDetail', id: o.id })}
-                  >
-                    <span className="mv-ic">
-                      <Package size={18} />
-                    </span>
-                    <span className="lrow-tx">
-                      <b>
-                        {c?.nombre ?? o.num} · {money(o.total)}
-                      </b>
-                      <span>
-                        {o.num} · {o.at}
-                      </span>
-                    </span>
-                    <OrderStatusBadge
-                      status={o.status}
-                      dispatchedAt={o.dispatchedAt}
-                      cancelReason={o.cancelReason}
-                    />
-                  </button>
-                </li>
-              )
-            })}
+            {orders.map(order => <li key={order.id}><OrderCard order={order} /></li>)}
           </ul>
         )}
       </main>

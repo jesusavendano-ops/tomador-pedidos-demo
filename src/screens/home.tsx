@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
-import { CheckCircle2, Package, Store, UserCheck } from 'lucide-react'
+import { CheckCircle2, Store, UserCheck } from 'lucide-react'
 import { INVITE_CODE, SELLER } from '../data'
-import { Banner, Button, Header, OrderStatusBadge, PinPad } from '../components/ui'
+import { Banner, Button, Header, PinPad } from '../components/ui'
+import { OrderCard } from '../components/OrderCard'
 import { useApp } from '../store'
 
 /* ---------- 1. Vincular teléfono (6 dígitos) ---------- */
@@ -196,7 +197,7 @@ export function UnlockPinScreen() {
 
 /* ---------- Inicio del Vendedor (TP_COM_09: saludo, Armar pedido y recientes) ---------- */
 export function HomeScreen() {
-  const { t, money, go, goTab, orders, commerceById, pendingOrderIds } = useApp()
+  const { t, go, goTab, orders, commerceById, pendingOrderIds } = useApp()
   const recentOrders = orders.slice(0, 4)
 
   return (
@@ -252,33 +253,7 @@ export function HomeScreen() {
           <p className="note">{t.ordersEmptyT}</p>
         ) : (
           <ul className="list">
-            {recentOrders.map(o => {
-              const c = commerceById(o.commerceId)
-              return (
-                <li key={o.id}>
-                  <button
-                    type="button"
-                    className="lrow"
-                    onClick={() => go({ name: 'orderDetail', id: o.id })}
-                  >
-                    <span className="mv-ic">
-                      <Package size={18} />
-                    </span>
-                    <span className="lrow-tx">
-                      <b>{c?.nombre ?? o.num}</b>
-                      <span>
-                        {o.num} · {o.at} · {money(o.total)}
-                      </span>
-                    </span>
-                    <OrderStatusBadge
-                      status={o.status}
-                      dispatchedAt={o.dispatchedAt}
-                      cancelReason={o.cancelReason}
-                    />
-                  </button>
-                </li>
-              )
-            })}
+            {recentOrders.map(order => <li key={order.id}><OrderCard order={order} /></li>)}
           </ul>
         )}
       </main>
