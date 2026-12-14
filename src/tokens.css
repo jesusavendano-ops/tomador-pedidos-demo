@@ -115,3 +115,39 @@
   --tap: 52px;
   --tap-main: 60px;
 }
+
+
+/* Mi Flux POS · paleta predeterminada y superficies del modo móvil. */
+:root {
+  --navy: #03157a;
+  --navy-2: #172c8d;
+  --navy-3: #263a9a;
+  --blue: var(--navy);
+  --blue-2: var(--navy-2);
+  --blue-bg: #eef1fa;
+  --blue-ink: var(--navy);
+  --flux-blue: #32b0e5;
+  --flux-yellow: #fcd32f;
+  --green: #2ca9a4;
+  --flux-green: var(--green);
+  --green-text: #00796b;
+  --money: var(--green-text);
+  --money-btn: var(--green-text);
+  --money-bg: #e3f5f4;
+  --progress-pending-bg: #e8f6fc;
+  --progress-ready-bg: var(--money-bg);
+  --progress-ready-ink: #0b5551;
+  --bg: #eef3f9;
+  --surface: #fff;
+  --surface-2: #f3f6fb;
+  --surface-3: #e4eaf3;
+  --line: #d9e1ec;
+  --line-strong: #c3cede;
+  --ring: 0 0 0 1.5px var(--line);
+  --sh-soft: var(--ring), 0 6px 16px rgba(20, 40, 80, .06);
+  --ink: #14213d;
+  --ink-2: #34405a;
+  --ink-3: #56627b;
+  --ink-4: #98a2b5;
+  --focus: #1a5fd0;
+}

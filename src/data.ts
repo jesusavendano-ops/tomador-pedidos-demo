@@ -31,6 +31,9 @@ export interface Commerce {
   ruc: string
   dv: string
   ciudad: string
+  razonSocial?: string
+  tipoNegocio?: number
+  direccion?: string
   distanciaM?: number // metros para "Cerca de ti"
   gpsAccuracyM?: number // precisión guardada de la ubicación de la tienda
   contacto: string
@@ -59,6 +62,12 @@ export interface OrderLine {
   addedAt?: number
 }
 
+export interface ConfirmedOrderLine extends OrderLine {
+  chargedUnitPrice: number
+  subtotal: number
+  giftQuantity: number
+}
+
 export interface Order {
   id: string
   num: string
@@ -67,7 +76,8 @@ export interface Order {
   status: OrderStatus
   dispatchedAt?: string
   cancelReason?: string
-  lines: OrderLine[]
+  lines: (OrderLine | ConfirmedOrderLine)[]
+  attemptId?: string
   total: number
   hist: string[]
 }
@@ -268,6 +278,48 @@ export function priceFor(p: Product, qty: number, overrideDeal?: number) {
   const total = Math.round(qty * unitPrice * 100) / 100
   const receive = qty + free
   return { total, inDeal: qty, noDeal: 0, free, receive, unitAvg: receive > 0 ? total / receive : unitPrice }
+}
+
+export function reviewOrder(
+  commerce: Commerce | undefined,
+  cart: OrderLine[],
+  getProduct: (id: string) => Product,
+  online: boolean,
+) {
+  const available: OrderLine[] = []
+  const unavailable: OrderLine[] = []
+  const confirmedLines: ConfirmedOrderLine[] = []
+  let total = 0
+  for (const line of cart) {
+    const product = getProduct(line.productId)
+    if (product.out) {
+      unavailable.push(line)
+    } else {
+      const price = priceFor(product, line.qty)
+      available.push(line)
+      confirmedLines.push({
+        productId: line.productId,
+        qty: line.qty,
+        chargedUnitPrice: product.deal,
+        subtotal: price.total,
+        giftQuantity: price.free,
+      })
+      total += price.total
+    }
+  }
+  total = Math.round(total * 100) / 100
+  const canSend = online
+    && (commerce?.estado === 'vinculado' || commerce?.estado === 'por_validar')
+    && total >= SELLER.distMin
+    && confirmedLines.length > 0
+  return {
+    available,
+    unavailable,
+    confirmedLines,
+    total,
+    canSend,
+    revision: JSON.stringify([commerce?.estado, confirmedLines]),
+  }
 }
 
 export const INITIAL_COMMERCES: Commerce[] = [

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
   Package,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   Store,
   WifiOff,
   X,
@@ -35,6 +36,7 @@ export function Button({
   icon,
   full = true,
   loading,
+  type = 'button',
 }: {
   kind?: BtnKind
   children: ReactNode
@@ -43,10 +45,11 @@ export function Button({
   icon?: ReactNode
   full?: boolean
   loading?: boolean
+  type?: 'button' | 'submit'
 }) {
   return (
     <button
-      type="button"
+      type={type}
       className={`btn btn-${kind}${full ? ' btn-full' : ''}`}
       onClick={onClick}
       disabled={disabled || loading}
@@ -260,12 +263,34 @@ export function OrderStatusBadge({
 }
 
 /* ---------- Barra de compra mínima (Mi Flux) ---------- */
-export function MinOrderBar({ total, compact = false }: { total: number; compact?: boolean }) {
+export function MinOrderBar({
+  total,
+  compact = false,
+  onOpenCart,
+}: {
+  total: number
+  compact?: boolean
+  onOpenCart?: () => void
+}) {
   const { t, money } = useApp()
   const min = SELLER.distMin
   const missing = Math.max(0, Math.round((min - total) * 100) / 100)
   const ready = missing <= 0
   const pct = Math.min(100, Math.round((total / min) * 100))
+  const progress = ready ? t.minReady : t.minMissing(money(missing))
+
+  if (onOpenCart) {
+    return (
+      <button type="button" className={`catalog-cart-button${ready ? ' is-ready' : ''}`} onClick={onOpenCart}>
+        <ShoppingCart size={21} aria-hidden />
+        <span className="catalog-cart-progress">
+          <span>{progress}</span>
+          <span className="catalog-cart-track" aria-hidden><i style={{ width: `${pct}%` }} /></span>
+        </span>
+        <strong>{t.seeCart} · {money(total)}</strong>
+      </button>
+    )
+  }
 
   return (
     <div className={`min-order-box${ready ? ' is-ready' : ''}${compact ? ' is-compact' : ''}`}>
@@ -273,17 +298,17 @@ export function MinOrderBar({ total, compact = false }: { total: number; compact
         <span className="min-order-tx">
           {ready ? (
             <>
-              <CheckCircle2 size={15} /> {t.minReady}
+              <CheckCircle2 size={15} /> {progress}
             </>
           ) : (
-            t.minMissing(money(missing))
+            progress
           )}
         </span>
         <span className="min-order-meta">
           {money(total)} / {money(min)}
         </span>
       </div>
-      <div className="min-order-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="min-order-track" role="progressbar" aria-label={progress} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="min-order-fill" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -312,6 +337,59 @@ export function Toast() {
 }
 
 /* ---------- Modal y Hoja inferior ---------- */
+function DialogSurface({
+  sheet = false,
+  title,
+  onClose,
+  children,
+}: {
+  sheet?: boolean
+  title: string
+  onClose: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const trigger = document.activeElement
+    ref.current?.focus()
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
+  }, [])
+
+  return (
+    <div className={`modal-back${sheet ? ' sheet-back' : ''}`} onClick={e => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={ref}
+        className={sheet ? 'sheet' : 'modal'}
+        role={sheet ? 'dialog' : 'alertdialog'}
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onKeyDown={e => {
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            onClose()
+          }
+          if (e.key !== 'Tab') return
+          const stops = [...e.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"]',
+          )].filter(element => element.getClientRects().length > 0)
+          const last = stops[stops.length - 1]
+          const boundary = e.shiftKey ? last : stops[0]
+          const opposite = e.shiftKey ? stops[0] : last
+          if (document.activeElement === opposite || document.activeElement === e.currentTarget) {
+            e.preventDefault()
+            boundary?.focus()
+          }
+        }}
+      >
+        {sheet ? children : <><h2>{title}</h2>{children}</>}
+      </div>
+    </div>
+  )
+}
+
 export function ConfirmModal({
   title,
   body,
@@ -330,9 +408,7 @@ export function ConfirmModal({
   danger?: boolean
 }) {
   return (
-    <div className="modal-back" onClick={e => e.target === e.currentTarget && onNo()}>
-      <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="mt">
-        <h2 id="mt">{title}</h2>
+    <DialogSurface title={title} onClose={onNo}>
         <p>{body}</p>
         <div className="modal-acts">
           <Button kind={danger ? 'danger' : 'main'} onClick={onYes}>
@@ -342,8 +418,7 @@ export function ConfirmModal({
             {no}
           </Button>
         </div>
-      </div>
-    </div>
+    </DialogSurface>
   )
 }
 
@@ -358,8 +433,7 @@ export function Sheet({
 }) {
   const { t } = useApp()
   return (
-    <div className="modal-back sheet-back" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+    <DialogSurface sheet title={title} onClose={onClose}>
         <div className="sheet-hd">
           <b>{title}</b>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t.close}>
@@ -367,8 +441,7 @@ export function Sheet({
           </button>
         </div>
         {children}
-      </div>
-    </div>
+    </DialogSurface>
   )
 }
 

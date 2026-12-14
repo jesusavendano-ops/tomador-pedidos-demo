@@ -344,7 +344,6 @@ export function NewStoreScreen() {
     t,
     comercios,
     demo,
-    go,
     back,
     replace,
     createNewCommerce,
@@ -352,7 +351,7 @@ export function NewStoreScreen() {
     setActiveCommerceId,
     showToast,
   } = useApp()
-  const [step, setStep] = useState<0 | 1 | 2>(0)
+  const [step, setStep] = useState<0 | 1>(0)
   const [ruc, setRuc] = useState('')
   const [dv, setDv] = useState('')
   const [match, setMatch] = useState<Commerce | null>(null)
@@ -387,6 +386,10 @@ export function NewStoreScreen() {
       return
     }
     const found = comercios.find(c => c.ruc === ruc.trim() && c.dv === dv.trim())
+    setIsBranch(false)
+    setProposeContact(false)
+    setPName('')
+    setPWa('')
     if (found) {
       setMatch(found)
     } else {
@@ -395,18 +398,50 @@ export function NewStoreScreen() {
     }
   }
 
+  const submitStore = () => {
+    const nextErrs: Record<string, string> = {}
+    if (!nombre.trim()) nextErrs.nombre = t.errSignName
+    if (!contacto.trim()) nextErrs.contacto = t.errBuyerName
+    if (!wa.trim()) nextErrs.wa = t.errWhatsapp
+    setErrs(nextErrs)
+    if (Object.keys(nextErrs).length > 0) return
+
+    const created = createNewCommerce({
+      nombre: nombre.trim(),
+      ruc: ruc.trim(),
+      dv: dv.trim(),
+      ciudad: ciudad.trim(),
+      contacto: contacto.trim(),
+      wa: wa.trim(),
+      razonSocial: razon.trim(),
+      tipoNegocio: tipoIdx,
+      direccion: dir.trim(),
+      foto,
+      isBranch,
+    })
+    showToast(t.storeSentToFlux)
+    replace({ name: 'catalog', commerceId: created.id })
+  }
+
   return (
     <div className="screen">
       <Header
         showBack
-        onBack={() => (step > 0 ? setStep((step - 1) as 0 | 1) : back())}
+        onBack={() => {
+          if (step === 1 || match) {
+            setStep(0)
+            setMatch(null)
+          } else {
+            back()
+          }
+        }}
         title={t.newStoreTitle}
       />
       <main className="body">
-        <Steps labels={[t.stepRuc, t.stepData, t.stepPhoto]} current={step} />
+        <Steps labels={[t.stepRuc, t.stepData]} current={step} />
 
-        {step === 0 && (
-          <section className="form-card">
+        {step === 0 && !match && (
+          <form className="form-card" onSubmit={e => { e.preventDefault(); checkRuc() }}>
             <h3>{t.rucTitle}</h3>
             <p className="muted" style={{ fontSize: 13.5 }}>
               {t.rucSub}
@@ -416,6 +451,7 @@ export function NewStoreScreen() {
                 <span>{t.rucLabel}</span>
                 <input
                   value={ruc}
+                  aria-invalid={Boolean(errs.ruc)}
                   onChange={e => {
                     setRuc(e.target.value)
                     clearErr('ruc')
@@ -428,6 +464,8 @@ export function NewStoreScreen() {
                 <span>{t.dvLabel}</span>
                 <input
                   value={dv}
+                  inputMode="numeric"
+                  aria-invalid={Boolean(errs.dv)}
                   onChange={e => {
                     setDv(e.target.value)
                     clearErr('dv')
@@ -437,8 +475,8 @@ export function NewStoreScreen() {
                 {errs.dv && <span className="field-err">{errs.dv}</span>}
               </label>
             </div>
-            <Button onClick={checkRuc}>{t.verifyRuc}</Button>
-          </section>
+            <Button type="submit">{t.verifyRuc}</Button>
+          </form>
         )}
 
         {step === 0 && match && (
@@ -534,7 +572,7 @@ export function NewStoreScreen() {
         )}
 
         {step === 1 && (
-          <section className="form-card">
+          <form className="form-card" onSubmit={e => { e.preventDefault(); submitStore() }}>
             <Banner tone={isBranch ? 'info' : 'ok'}>
               {isBranch ? t.otherBranchNotice : t.noRucMatch}
             </Banner>
@@ -550,28 +588,6 @@ export function NewStoreScreen() {
                 placeholder={t.signNamePh}
               />
               {errs.nombre && <span className="field-err">{errs.nombre}</span>}
-            </label>
-            <label className="field">
-              <span>{t.legalNameLabel}</span>
-              <input value={razon} onChange={e => setRazon(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>{t.bizTypeLabel}</span>
-              <select value={tipoIdx} onChange={e => setTipoIdx(Number(e.target.value))}>
-                {t.bizTypes.map((label, idx) => (
-                  <option key={idx} value={idx}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t.addressLabel}</span>
-              <input value={dir} onChange={e => setDir(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>{t.cityLabel}</span>
-              <input value={ciudad} onChange={e => setCiudad(e.target.value)} />
             </label>
             <label className={`field${errs.contacto ? ' has-err' : ''}`}>
               <span>{t.buyerNameLabel}</span>
@@ -598,58 +614,38 @@ export function NewStoreScreen() {
               />
               {errs.wa && <span className="field-err">{errs.wa}</span>}
             </label>
-            <Button
-              onClick={() => {
-                const nextErrs: Record<string, string> = {}
-                if (!nombre.trim()) nextErrs.nombre = t.errSignName
-                if (!contacto.trim()) nextErrs.contacto = t.errBuyerName
-                if (!wa.trim()) nextErrs.wa = t.errWhatsapp
-                if (Object.keys(nextErrs).length > 0) {
-                  setErrs(nextErrs)
-                  return
-                }
-                setStep(2)
-              }}
-            >
-              {t.continueToPhoto}
-            </Button>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="form-card">
-            <h3>{t.photoTitle}</h3>
-            <Banner tone="info" icon={<MapPin size={18} />}>
-              {t.gpsCaptured}
-            </Banner>
+            <details className="store-optional">
+              <summary>{t.optionalStoreDetails}</summary>
+              <label className="field">
+                <span>{t.legalNameLabel}</span>
+                <input value={razon} onChange={e => setRazon(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{t.bizTypeLabel}</span>
+                <select value={tipoIdx} onChange={e => setTipoIdx(Number(e.target.value))}>
+                  {t.bizTypes.map((label, idx) => <option key={idx} value={idx}>{label}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t.addressLabel}</span>
+                <input value={dir} onChange={e => setDir(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{t.cityLabel}</span>
+                <input value={ciudad} onChange={e => setCiudad(e.target.value)} />
+              </label>
+            </details>
             {foto ? (
               <Banner tone="ok" icon={<CheckCircle2 size={18} />}>
                 {t.photoTaken}
               </Banner>
             ) : (
-              <Button kind="sec" icon={<Camera size={18} />} onClick={() => setFoto(true)}>
+              <Button kind="ghost" icon={<Camera size={18} />} onClick={() => setFoto(true)}>
                 {t.takePhotoBtn}
               </Button>
             )}
-            <Button
-              onClick={() => {
-                const created = createNewCommerce({
-                  nombre: nombre.trim(),
-                  ruc: ruc.trim(),
-                  dv: dv.trim(),
-                  ciudad: ciudad.trim(),
-                  contacto: contacto.trim(),
-                  wa: wa.trim(),
-                  foto,
-                  isBranch,
-                })
-                showToast(t.storeSentToFlux)
-                go({ name: 'catalog', commerceId: created.id })
-              }}
-            >
-              {t.submitNewStore}
-            </Button>
-          </section>
+            <Button type="submit">{t.submitNewStore}</Button>
+          </form>
         )}
       </main>
     </div>

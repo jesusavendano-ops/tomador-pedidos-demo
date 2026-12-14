@@ -196,13 +196,27 @@ export function UnlockPinScreen() {
 
 /* ---------- Inicio del Vendedor (TP_COM_09: saludo, Armar pedido y recientes) ---------- */
 export function HomeScreen() {
-  const { t, money, go, goTab, orders, commerceById } = useApp()
+  const { t, money, go, goTab, orders, commerceById, pendingOrderIds } = useApp()
   const recentOrders = orders.slice(0, 4)
 
   return (
     <div className="screen">
       <Header title={`Mi Flux · ${SELLER.distName}`} />
       <main className="body">
+        {Object.keys(pendingOrderIds).map(commerceId => (
+          <Banner
+            key={commerceId}
+            tone="wait"
+            title={t.netDropTitle}
+            actions={
+              <button type="button" className="chip-btn" onClick={() => go({ name: 'cart', commerceId })}>
+                {t.reviewPendingOrder}
+              </button>
+            }
+          >
+            {commerceById(commerceId)?.nombre}
+          </Banner>
+        ))}
         <section className="seller-hero">
           <div className="seller-hero-top">
             <span className="seller-avatar" aria-hidden>

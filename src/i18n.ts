@@ -101,6 +101,7 @@ const ES = {
 
   // Nuevo comercio
   newStoreTitle: 'Registrar tienda nueva',
+  optionalStoreDetails: 'Más datos de la tienda (opcional)',
   stepRuc: 'RUC',
   stepData: 'Datos',
   stepPhoto: 'Foto',
@@ -154,6 +155,8 @@ const ES = {
   mktNew: 'Nuevo',
   mktPromo: 'Promo',
   mktFavs: 'Favoritos',
+  mktAvailable: 'Disponibles',
+  unitPriceSuffix: 'c/u',
   giftSeal: (b: string, f: string) => `Lleva ${b} · +${f} gratis`,
   minQtyMsg: (n: string) => `Mínimo ${n} unidades`,
   out: 'Agotado',
@@ -209,7 +212,7 @@ const ES = {
   becameOutMsg: (name: string) => `${name} se agotó desde que armaste el carrito`,
   expiredCartNotice: 'Se quitaron productos con más de 15 días sin enviarse.',
   noExpiredCartLines: 'No hay líneas en carritos para vencer.',
-  sendOrderBtn: (total: string) => `Confirmar pedido · ${total}`,
+  sendOrderBtn: (total: string) => `Revisar pedido · ${total}`,
   confirmOrderBtn: 'Confirmar pedido',
   payOnDelivery: 'La tienda paga al recibir o con su saldo',
   waitingApprovalNote: (dist: string) => `Esperando aprobación de ${dist} para poder enviar`,
@@ -219,8 +222,11 @@ const ES = {
   orderFor: (name: string) => `Pedido para ${name}`,
   typePinToConfirm: 'Escribe tu PIN de 4 dígitos para confirmar',
   productsCount: (n: string) => `${n} producto${n === '1' ? '' : 's'}`,
-  netDropTitle: 'Se cortó la conexión al enviar',
-  netDropBody: 'Toca reintentar para verificar si el pedido ya quedó registrado.',
+  netDropTitle: 'Estamos verificando tu pedido',
+  netDropBody: 'Reintenta para ver si quedó registrado. Se recuperará el mismo pedido.',
+  reviewPendingOrder: 'Verificar pedido',
+  orderChangedReview: 'El pedido cambió. Revisa los productos y el total antes de confirmar.',
+  orderSaveFailed: 'No pudimos recuperar o guardar el pedido. Revisa tu conexión e inténtalo de nuevo.',
   duplicatePrevented: (num: string) => `Tu pedido ya estaba hecho, no se duplicó: ${num}`,
 
   // Pedidos
@@ -400,6 +406,7 @@ const ZH: typeof ES = {
 
   // Nuevo comercio
   newStoreTitle: '登记新商户',
+  optionalStoreDetails: '更多商户资料（选填）',
   stepRuc: '税号',
   stepData: '资料',
   stepPhoto: '门头照',
@@ -453,6 +460,8 @@ const ZH: typeof ES = {
   mktNew: '新品',
   mktPromo: '促销',
   mktFavs: '收藏',
+  mktAvailable: '有货',
+  unitPriceSuffix: '每件',
   giftSeal: (b: string, f: string) => `买 ${b} · 送 ${f}`,
   minQtyMsg: (n: string) => `最少 ${n} 件起订`,
   out: '缺货',
@@ -508,7 +517,7 @@ const ZH: typeof ES = {
   becameOutMsg: (name: string) => `${name} 自加入购物车后已售罄`,
   expiredCartNotice: '已自动清除超过 15 天未提交的商品。',
   noExpiredCartLines: '购物车中没有可过期的商品。',
-  sendOrderBtn: (total: string) => `确认订单 · ${total}`,
+  sendOrderBtn: (total: string) => `核对订单 · ${total}`,
   confirmOrderBtn: '确认订单',
   payOnDelivery: '商户可货到付款或使用余额支付',
   waitingApprovalNote: (dist: string) => `等待 ${dist} 审核通过后方可提交`,
@@ -518,8 +527,11 @@ const ZH: typeof ES = {
   orderFor: (name: string) => `${name} 的订单`,
   typePinToConfirm: '请输入 4 位 PIN 码以确认订单',
   productsCount: (n: string) => `${n} 种商品`,
-  netDropTitle: '提交时网络中断',
-  netDropBody: '点击重试以检查订单是否已成功提交。',
+  netDropTitle: '正在核实你的订单',
+  netDropBody: '请重试以查询提交结果，系统会恢复同一笔订单。',
+  reviewPendingOrder: '核实订单',
+  orderChangedReview: '订单已更改。请检查商品和总金额后再确认。',
+  orderSaveFailed: '无法恢复或保存订单。请检查网络连接后重试。',
   duplicatePrevented: (num: string) => `您的订单已提交成功，未重复下单：${num}`,
 
   // Pedidos

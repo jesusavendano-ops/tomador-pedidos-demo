@@ -4,8 +4,7 @@ import { priceFor, SELLER, type Product } from '../data'
 import { Banner, Button, DistIcon, Empty, Header, MinOrderBar, PromoIcon, Sheet } from '../components/ui'
 import { useApp } from '../store'
 
-const r2 = (n: number) => Math.round(n * 100) / 100
-type Chip = 'all' | 'new' | 'promo' | 'fav'
+type Chip = 'all' | 'available' | 'new' | 'promo' | 'fav'
 
 const norm = (x: string) =>
   x
@@ -14,10 +13,11 @@ const norm = (x: string) =>
     .replace(/[\u0300-\u036f]/g, '')
 
 /* Franja superior "Armando para" */
-export function ArmandoStrip({ commerceId }: { commerceId: string }) {
+export function ArmandoStrip({ commerceId, compact = false }: { commerceId: string; compact?: boolean }) {
   const { t, commerceById, go } = useApp()
   const c = commerceById(commerceId)
   if (!c) return null
+  if (compact) return <div className="order-store-context">{t.orderFor(c.nombre)}</div>
   return (
     <div className="armando-strip">
       <div className="lrow-tx">
@@ -154,6 +154,7 @@ function PromoCard({
           type="button"
           className={`fav-btn${fav ? ' on' : ''}`}
           aria-label={t.mktFavs}
+          aria-pressed={fav}
           onClick={e => {
             e.stopPropagation()
             toggleFavorite(p.id)
@@ -192,6 +193,7 @@ function PromoCard({
           <div className="pc-foot">
             <span className={`pc-price${base || p.deal < p.regular ? ' deal' : ''}`}>
               {money(p.deal)}
+              <small className="pc-unit">{t.unitPriceSuffix}</small>
               {p.deal < p.regular && <s>{money(p.regular)}</s>}
             </span>
             <button
@@ -292,7 +294,7 @@ function QuickSheet({
 
 /* ---------- Catálogo de AF CSA para el comercio seleccionado ---------- */
 export function CatalogScreen({ commerceId }: { commerceId: string }) {
-  const { t, money, products, getProduct, carts, favorites, go } = useApp()
+  const { t, products, getProduct, carts, favorites, go } = useApp()
   const [q, setQ] = useState('')
   const [chip, setChip] = useState<Chip>('all')
   const [quick, setQuick] = useState<string | null>(null)
@@ -303,6 +305,7 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
     .filter(
       p =>
         chip === 'all' ||
+        (chip === 'available' && !p.out) ||
         (chip === 'new' && !!p.isNew) ||
         (chip === 'promo' && (p.tiers.length > 0 || p.deal < p.regular)) ||
         (chip === 'fav' && favorites.includes(p.id))
@@ -310,16 +313,15 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
     .sort((a, b) => Number(!!a.out) - Number(!!b.out))
 
   const lines = (carts[commerceId] ?? []).filter(l => !getProduct(l.productId).out)
-  const total = r2(
-    lines.reduce((s, l) => s + priceFor(getProduct(l.productId), l.qty).total, 0)
-  )
+  const total = lines.reduce((sum, line) => sum + priceFor(getProduct(line.productId), line.qty).total, 0)
 
-  const chips: [Chip, string, boolean?][] = [
+  const chips: [Chip, string][] = [
     ['all', t.allDist],
+    ['available', t.mktAvailable],
     ['new', t.mktNew],
     ['promo', t.mktPromo],
-    ['fav', t.mktFavs, true],
   ]
+  const openCart = () => go({ name: 'cart', commerceId })
 
   return (
     <div className="screen">
@@ -335,7 +337,7 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
           <button
             type="button"
             className="icon-btn ped-btn"
-            onClick={() => go({ name: 'cart', commerceId })}
+            onClick={openCart}
             aria-label={t.seeCart}
           >
             <ShoppingCart size={22} />
@@ -343,10 +345,11 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
           </button>
         }
       />
-      <main className={`body market${total > 0 ? ' has-pbar' : ''}`}>
+      <div className="catalog-context"><ArmandoStrip commerceId={commerceId} /></div>
+      <main className="body market">
         <div className="main-col">
-          <ArmandoStrip commerceId={commerceId} />
-          <label className="search">
+          <div className="catalog-search-row">
+          <div className="search" role="search">
             <Search size={18} aria-hidden />
             <input
               value={q}
@@ -364,17 +367,26 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
                 <X size={16} />
               </button>
             )}
-          </label>
+          </div>
+          <button
+            type="button"
+            className={`fav-btn${chip === 'fav' ? ' on' : ''}`}
+            aria-label={t.mktFavs}
+            aria-pressed={chip === 'fav'}
+            onClick={() => setChip(chip === 'fav' ? 'all' : 'fav')}
+          >
+            <Heart size={22} fill={chip === 'fav' ? 'currentColor' : 'none'} />
+          </button>
+          </div>
           <div className="chips four">
-            {chips.map(([k, l, isFav]) => (
+            {chips.map(([k, l]) => (
               <button
                 type="button"
                 key={k}
-                className={`${chip === k ? 'on' : ''}${isFav ? ' cf' : ''}`}
+                className={chip === k ? 'on' : ''}
                 aria-pressed={chip === k}
                 onClick={() => setChip(k)}
               >
-                {isFav && <Heart size={16} fill={chip === k ? 'currentColor' : 'none'} />}
                 <span>{l}</span>
               </button>
             ))}
@@ -395,12 +407,7 @@ export function CatalogScreen({ commerceId }: { commerceId: string }) {
         </div>
       </main>
       {total > 0 && (
-        <div className="pbar">
-          <MinOrderBar total={total} compact />
-          <Button onClick={() => go({ name: 'cart', commerceId })}>
-            {t.seeCart} · {money(total)}
-          </Button>
-        </div>
+        <footer className="foot catalog-cart-footer"><MinOrderBar total={total} onOpenCart={openCart} /></footer>
       )}
       {quick && <QuickSheet commerceId={commerceId} id={quick} onClose={() => setQuick(null)} />}
     </div>
@@ -452,6 +459,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
           </span>
         }
       />
+      <ArmandoStrip commerceId={commerceId} compact />
       <main className="body promo-body">
         <div className="promo-hero compact">
           <PromoImage p={p} />
@@ -459,6 +467,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
             type="button"
             className={`fav-btn${fav ? ' on' : ''}`}
             aria-label={t.mktFavs}
+            aria-pressed={fav}
             onClick={() => {
               toggleFavorite(p.id)
               showToast(fav ? t.mktFavRemoved : t.mktFavSaved(SELLER.distName))
@@ -479,6 +488,7 @@ export function ProductScreen({ commerceId, id }: { commerceId: string; id: stri
           <div className="price-promo-row">
             <span className="price-line">
               <b>{money(p.deal)}</b>
+              <small className="pc-unit">{t.unitPriceSuffix}</small>
               {p.deal < p.regular && <s>{money(p.regular)}</s>}
             </span>
             {base && <span className="tag offer">{t.giftSeal(String(base.buy), String(base.free))}</span>}

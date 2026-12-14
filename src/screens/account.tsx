@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, CheckCircle2, Globe, Lock, Mail, MessageCircle, Phone, Smartphone, XCircle } from 'lucide-react'
+import { Bell, Check, CheckCircle2, Globe, Lock, Mail, MessageCircle, Phone, Smartphone, XCircle } from 'lucide-react'
 import { SELLER, SUPPORT } from '../data'
 import {
   Empty,
@@ -57,6 +57,7 @@ export function SettingsScreen() {
   const [pinModal, setPinModal] = useState(false)
   const [pinStep, setPinStep] = useState<'current' | 'create' | 'repeat'>('current')
   const [tempPin, setTempPin] = useState('')
+  const [languageOpen, setLanguageOpen] = useState(false)
 
   return (
     <div className="screen">
@@ -76,7 +77,7 @@ export function SettingsScreen() {
           icon={<Globe size={20} />}
           title={t.langTitle}
           sub={lang === 'es' ? 'Español' : '中文'}
-          onClick={() => setLang(lang === 'es' ? 'zh' : 'es')}
+          onClick={() => setLanguageOpen(true)}
         />
 
         <div className="lrow static">
@@ -118,6 +119,27 @@ export function SettingsScreen() {
         </p>
       </main>
 
+      {languageOpen && (
+        <Sheet title={t.langTitle} onClose={() => setLanguageOpen(false)}>
+          <ul className="list">
+            {(['es', 'zh'] as const).map(language => (
+              <li key={language}>
+                <button
+                  type="button"
+                  className="lrow"
+                  aria-pressed={lang === language}
+                  onClick={() => { setLang(language); setLanguageOpen(false) }}
+                >
+                  <span className="lrow-tx" lang={language === 'zh' ? 'zh-Hans' : 'es'}>
+                    <b>{language === 'es' ? 'Español' : '简体中文'}</b>
+                  </span>
+                  {lang === language && <Check size={20} aria-hidden />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
       {pinModal && (
         <Sheet title={t.myPinTitle} onClose={() => setPinModal(false)}>
           <PinPad

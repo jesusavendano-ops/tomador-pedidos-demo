@@ -10,6 +10,20 @@ import { NoticesScreen, SettingsScreen } from './screens/account'
 import { INVITE_CODE, type OrderStatus } from './data'
 
 function Router() {
+  const { route, catalogInStack } = useApp()
+  return (
+    <>
+      {catalogInStack && (
+        <div className="catalog-route" hidden={route.name !== 'catalog'}>
+          <CatalogScreen key={catalogInStack.commerceId} commerceId={catalogInStack.commerceId} />
+        </div>
+      )}
+      <RouteScreen />
+    </>
+  )
+}
+
+function RouteScreen() {
   const { route } = useApp()
   switch (route.name) {
     case 'link':
@@ -27,7 +41,7 @@ function Router() {
     case 'newStore':
       return <NewStoreScreen />
     case 'catalog':
-      return <CatalogScreen key={route.commerceId} commerceId={route.commerceId} />
+      return null
     case 'product':
       return <ProductScreen key={route.id} commerceId={route.commerceId} id={route.id} />
     case 'cart':

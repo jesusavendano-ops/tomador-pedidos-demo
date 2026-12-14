@@ -12,7 +12,7 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react'
-import { priceFor, SELLER } from '../data'
+import { priceFor, reviewOrder, SELLER } from '../data'
 import {
   Banner,
   Button,
@@ -30,8 +30,6 @@ import {
 import { useApp } from '../store'
 import { ArmandoStrip } from './catalog'
 
-const r2 = (n: number) => Math.round(n * 100) / 100
-
 /* ---------- Carrito por comercio + Confirmación con hoja de PIN (Mi Flux) ---------- */
 export function CartScreen({ commerceId }: { commerceId: string }) {
   const {
@@ -42,8 +40,11 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
     getProduct,
     setCartQty,
     sendOrder,
+    recoverOrder,
+    pendingOrderIds,
     pin,
     replace,
+    returnToCatalog,
     go,
     showToast,
     demo,
@@ -51,51 +52,73 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
   } = useApp()
 
   const [confirming, setConfirming] = useState(false)
-  const [pinSheetOpen, setPinSheetOpen] = useState(false)
-  const [clientKey, setClientKey] = useState(() => `k-${Date.now()}`)
-  const [netDropErr, setNetDropErr] = useState(false)
+  const [approval, setApproval] = useState<{ id: string; revision: string } | null>(null)
+  const [sending, setSending] = useState(false)
+  const [sendMessage, setSendMessage] = useState('')
+  const isPending = Boolean(pendingOrderIds[commerceId])
 
   useEffect(() => {
-    setHideBottomNav(confirming)
+    setHideBottomNav(confirming || isPending)
     return () => setHideBottomNav(false)
-  }, [confirming, setHideBottomNav])
+  }, [confirming, isPending, setHideBottomNav])
 
   const c = commerceById(commerceId)
   if (!c) return null
 
   const lines = carts[commerceId] ?? []
-  const inLines = lines.filter(l => !getProduct(l.productId).out)
-  const outLines = lines.filter(l => getProduct(l.productId).out)
-  const total = r2(
-    inLines.reduce((s, l) => s + priceFor(getProduct(l.productId), l.qty).total, 0)
-  )
-  const meetsMin = total >= SELLER.distMin
+  const { available: inLines, unavailable: outLines, total, canSend: canConfirm, revision } =
+    reviewOrder(c, lines, getProduct, demo.online)
   const storeBlocked =
     c.estado === 'propuesto' ||
     c.estado === 'rechazado' ||
     c.estado === 'retirado' ||
     c.estado === 'libre'
-  const canConfirm = demo.online && meetsMin && !storeBlocked && inLines.length > 0
 
   const remove = (id: string, prevQty: number) => {
     setCartQty(commerceId, id, 0)
     showToast(t.tRemoved, { label: t.undo, run: () => setCartQty(commerceId, id, prevQty) })
   }
 
-  const executeSend = () => {
-    const res = sendOrder(commerceId, clientKey)
-    if (res.networkDropped) {
-      setPinSheetOpen(false)
-      setNetDropErr(true)
-      return
+  const finishSend = async (operation: ReturnType<typeof sendOrder>) => {
+    setSending(true)
+    setApproval(null)
+    const result = await operation
+    setSending(false)
+    switch (result.status) {
+      case 'sent':
+      case 'recovered':
+        if (result.status === 'recovered') showToast(t.duplicatePrevented(result.num))
+        replace({ name: 'orderDetail', id: result.orderId, justSent: true })
+        break
+      case 'pending':
+        setSendMessage('')
+        break
+      case 'changed':
+        setSendMessage(t.orderChangedReview)
+        break
+      case 'unavailable':
+        setSendMessage(t.orderSaveFailed)
+        break
     }
-    setPinSheetOpen(false)
-    setConfirming(false)
-    setNetDropErr(false)
-    if (res.alreadyExisted) {
-      showToast(t.duplicatePrevented(res.num))
-    }
-    replace({ name: 'orderDetail', id: res.orderId, justSent: true })
+  }
+
+  if (isPending) {
+    return (
+      <div className="screen">
+        <Header showBack title={t.confirmOrderTitle} />
+        <main className="body">
+          <div className="order-store-context">{t.orderFor(c.nombre)}</div>
+          {!demo.online && <OfflineBanner />}
+          <Banner tone="wait" title={t.netDropTitle}>{t.netDropBody}</Banner>
+          {sendMessage && <Banner tone="bad" title={sendMessage} />}
+        </main>
+        <footer className="foot">
+          <Button disabled={!demo.online} loading={sending} onClick={() => finishSend(recoverOrder(commerceId))}>
+            {t.retry}
+          </Button>
+        </footer>
+      </div>
+    )
   }
 
   if (confirming) {
@@ -105,8 +128,8 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
           showBack
           onBack={() => {
             setConfirming(false)
-            setPinSheetOpen(false)
-            setNetDropErr(false)
+            setApproval(null)
+            setSendMessage('')
           }}
           title={t.confirmOrderTitle}
         />
@@ -127,19 +150,7 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
               {t.retiredBannerB(SELLER.distName, c.motivo)}
             </Banner>
           )}
-          {netDropErr && (
-            <Banner
-              tone="bad"
-              title={t.netDropTitle}
-              actions={
-                <button type="button" className="chip-btn" onClick={executeSend}>
-                  {t.retry}
-                </button>
-              }
-            >
-              {t.netDropBody}
-            </Banner>
-          )}
+          {sendMessage && <Banner tone="wait" title={sendMessage} />}
           <section className="summary">
             <div className="sum-top">
               <span className="menu-ic">
@@ -187,24 +198,24 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
         <footer className="foot">
           <Button
             disabled={!canConfirm}
+            loading={sending}
             onClick={() => {
-              setClientKey(`k-${Date.now()}`)
-              setNetDropErr(false)
-              setPinSheetOpen(true)
+              setSendMessage('')
+              setApproval({ id: crypto.randomUUID(), revision })
             }}
           >
             {t.confirmOrderBtn}
           </Button>
         </footer>
 
-        {pinSheetOpen && (
-          <Sheet title={t.confirmOrderBtn} onClose={() => setPinSheetOpen(false)}>
+        {approval && (
+          <Sheet title={t.confirmOrderBtn} onClose={() => setApproval(null)}>
             <PinPad
               mode="verify"
               label={t.typePinToConfirm}
               expectedPin={pin}
               disabled={!demo.online || storeBlocked}
-              onOk={() => executeSend()}
+              onOk={() => finishSend(sendOrder(commerceId, approval.id, approval.revision))}
             />
           </Sheet>
         )}
@@ -248,7 +259,7 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
             icon={<ShoppingCart size={28} />}
             title={t.cartEmptyT}
             action={
-              <Button full={false} onClick={() => replace({ name: 'catalog', commerceId })}>
+              <Button full={false} onClick={() => returnToCatalog(commerceId)}>
                 {t.seePromos}
               </Button>
             }
@@ -365,7 +376,7 @@ export function CartScreen({ commerceId }: { commerceId: string }) {
               </div>
             )}
 
-            <Button kind="ghost" onClick={() => replace({ name: 'catalog', commerceId })}>
+            <Button kind="ghost" onClick={() => returnToCatalog(commerceId)}>
               {t.addMoreProducts}
             </Button>
           </>
@@ -486,10 +497,11 @@ export function OrderDetailScreen({ id, justSent }: { id: string; justSent?: boo
     [t.rcSeller, SELLER.name],
     ...o.lines.flatMap(l => {
       const p = getProduct(l.productId)
-      const pr = priceFor(p, l.qty)
       return [
-        [`${l.qty} × ${p.name}`, money(pr.total)] as [string, string],
-        ...(pr.free > 0 ? [[t.rcGift, `+${pr.free}`] as [string, string]] : []),
+        [`${l.qty} × ${p.name}`, 'subtotal' in l ? money(l.subtotal) : '—'] as [string, string],
+        ...('giftQuantity' in l && l.giftQuantity > 0
+          ? [[t.rcGift, `+${l.giftQuantity}`] as [string, string]]
+          : []),
       ]
     }),
     [t.rcTotal, money(o.total)],
@@ -500,8 +512,9 @@ export function OrderDetailScreen({ id, justSent }: { id: string; justSent?: boo
     `${t.rcStore}: ${c?.nombre ?? '-'}`,
     ...o.lines.map(l => {
       const p = getProduct(l.productId)
-      const pr = priceFor(p, l.qty)
-      return `• ${l.qty} × ${p.name} (${money(pr.total)})${pr.free > 0 ? ` ${t.gift(String(pr.free))}` : ''}`
+      const amount = 'subtotal' in l ? ` (${money(l.subtotal)})` : ''
+      const gift = 'giftQuantity' in l && l.giftQuantity > 0 ? ` ${t.gift(String(l.giftQuantity))}` : ''
+      return `• ${l.qty} × ${p.name}${amount}${gift}`
     }),
     `${t.rcTotal}: ${money(o.total)}`,
   ].join('\n')
@@ -540,7 +553,6 @@ export function OrderDetailScreen({ id, justSent }: { id: string; justSent?: boo
         <ul className="list">
           {o.lines.map(l => {
             const p = getProduct(l.productId)
-            const pr = priceFor(p, l.qty)
             return (
               <li key={l.productId} className="lrow static">
                 <PromoIcon p={p} size={36} />
@@ -548,10 +560,10 @@ export function OrderDetailScreen({ id, justSent }: { id: string; justSent?: boo
                   <b>{p.name}</b>
                   <span>
                     {t.units(String(l.qty))}
-                    {pr.free > 0 ? ` · ${t.gift(String(pr.free))}` : ''}
+                    {'giftQuantity' in l && l.giftQuantity > 0 ? ` · ${t.gift(String(l.giftQuantity))}` : ''}
                   </span>
                 </span>
-                <b>{money(pr.total)}</b>
+                {'subtotal' in l && <b>{money(l.subtotal)}</b>}
               </li>
             )
           })}

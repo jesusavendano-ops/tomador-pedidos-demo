@@ -3,4 +3,5 @@ dist
 dist-demo
 deploy
 .demo-password
+.staticrypt.json
 *.tsbuildinfo

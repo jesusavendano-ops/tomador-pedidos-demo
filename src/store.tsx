@@ -4,9 +4,9 @@ import {
   INITIAL_COMMERCES,
   INITIAL_NOTICES,
   INITIAL_ORDERS,
-  priceFor,
   productById,
   PRODUCTS,
+  reviewOrder,
   SELLER,
   type Commerce,
   type Correction,
@@ -67,6 +67,7 @@ interface PersistedState {
   comercios: Commerce[]
   carts: Record<string, OrderLine[]>
   orders: Order[]
+  pendingOrderIds: Record<string, string>
   notices: Notice[]
   corrections: Correction[]
   favorites: string[]
@@ -93,6 +94,7 @@ function initialPersisted(): PersistedState {
       ])
     ),
     orders: INITIAL_ORDERS.map(o => ({ ...o, lines: o.lines.map(l => ({ ...l })), hist: [...o.hist] })),
+    pendingOrderIds: {},
     notices: INITIAL_NOTICES.map(n => ({ ...n })),
     corrections: [],
     favorites: ['supercat', 'aguazul'],
@@ -131,14 +133,9 @@ function loadState(): PersistedState {
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`
-const r2 = (n: number) => Math.round(n * 100) / 100
-
-export interface SendOrderResult {
-  orderId: string
-  num: string
-  alreadyExisted: boolean
-  networkDropped?: boolean
-}
+type SendOrderResult =
+  | { status: 'sent' | 'recovered'; orderId: string; num: string }
+  | { status: 'pending' | 'changed' | 'unavailable' }
 
 interface AppCtx {
   t: ReturnType<typeof dict>
@@ -146,11 +143,13 @@ interface AppCtx {
   lang: Lang
   setLang: (l: Lang) => void
   route: Route
+  catalogInStack: Extract<Route, { name: 'catalog' }> | undefined
   tab: Tab
   go: (r: Route) => void
   replace: (r: Route) => void
   back: () => void
   goTab: (t: Tab) => void
+  returnToCatalog: (commerceId: string) => void
   hideBottomNav: boolean
   setHideBottomNav: (v: boolean) => void
   linked: boolean
@@ -172,7 +171,9 @@ interface AppCtx {
   activeCartIds: string[]
   setCartQty: (commerceId: string, productId: string, qty: number) => void
   orders: Order[]
-  sendOrder: (commerceId: string, clientKey?: string) => SendOrderResult
+  pendingOrderIds: Record<string, string>
+  sendOrder: (commerceId: string, attemptId: string, revision: string) => Promise<SendOrderResult>
+  recoverOrder: (commerceId: string) => Promise<SendOrderResult>
   advanceOrderStatus: (orderId: string, nextStatus: OrderStatus) => void
   cancelOrder: (orderId: string, reason: string) => void
   proposeExistingCommerce: (commerceId: string, contacto?: string, wa?: string) => Commerce
@@ -183,6 +184,9 @@ interface AppCtx {
     ciudad: string
     contacto: string
     wa: string
+    razonSocial?: string
+    tipoNegocio?: number
+    direccion?: string
     foto: boolean
     isBranch?: boolean
   }) => Commerce
@@ -206,6 +210,14 @@ interface AppCtx {
 
 const Ctx = createContext<AppCtx | null>(null)
 
+async function withOrderLock(operation: () => SendOrderResult): Promise<SendOrderResult> {
+  try {
+    return navigator.locks ? await navigator.locks.request(STORAGE_KEY, operation) : operation()
+  } catch {
+    return { status: 'unavailable' }
+  }
+}
+
 const tabOf = (r: Route): Tab => {
   if (r.name === 'home' || r.name === 'settings' || r.name === 'notices') return 'home'
   if (r.name === 'orders' || r.name === 'orderDetail') return 'orders'
@@ -222,15 +234,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [hideBottomNav, setHideBottomNav] = useState(false)
   const [toast, setToast] = useState<ToastData | null>(null)
   const toastTimer = useRef<number>()
-  const pendingOrdersByKey = useRef<Record<string, { orderId: string; num: string }>>({})
+  const [browserOnline, setBrowserOnline] = useState(() => navigator.onLine)
+  const online = st.demo.online && browserOnline
+
+  useEffect(() => {
+    document.documentElement.lang = st.lang === 'zh' ? 'zh-Hans' : 'es'
+  }, [st.lang])
+
+  useEffect(() => {
+    const updateOnline = () => setBrowserOnline(navigator.onLine)
+    window.addEventListener('online', updateOnline)
+    window.addEventListener('offline', updateOnline)
+    return () => {
+      window.removeEventListener('online', updateOnline)
+      window.removeEventListener('offline', updateOnline)
+    }
+  }, [])
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(st))
+      const serialized = JSON.stringify(st)
+      if (localStorage.getItem(STORAGE_KEY) !== serialized) localStorage.setItem(STORAGE_KEY, serialized)
     } catch {
       // ignore
     }
   }, [st])
+
+  useEffect(() => {
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && event.storageArea === localStorage) {
+        setSt(loadState())
+      }
+    }
+    window.addEventListener('storage', syncStorage)
+    return () => window.removeEventListener('storage', syncStorage)
+  }, [])
 
   const products = useMemo(
     () =>
@@ -265,6 +303,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else if (next === 'orders') setStack([{ name: 'orders' }])
     else setStack([{ name: 'pick' }])
   }
+  const returnToCatalog = (commerceId: string) => setStack(current => {
+    const existing = [...current].reverse().find(r => r.name === 'catalog' && r.commerceId === commerceId)
+    const index = existing ? current.indexOf(existing) : -1
+    return index >= 0 ? current.slice(0, index + 1) : [...current.slice(0, -1), { name: 'catalog', commerceId }]
+  })
 
   const showToast = (text: string, action?: ToastData['action']) => {
     window.clearTimeout(toastTimer.current)
@@ -336,19 +379,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
   }
 
-  const sendOrder = (commerceId: string, clientKey?: string): SendOrderResult => {
-    if (clientKey && pendingOrdersByKey.current[clientKey]) {
-      const existing = pendingOrdersByKey.current[clientKey]
-      delete pendingOrdersByKey.current[clientKey]
-      return { orderId: existing.orderId, num: existing.num, alreadyExisted: true }
+  const persistOrderState = (next: PersistedState) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      return false
     }
+    setSt(next)
+    return true
+  }
 
-    const lines = (st.carts[commerceId] ?? []).filter(l => !getProduct(l.productId).out)
-    const total = r2(
-      lines.reduce((acc, l) => acc + priceFor(getProduct(l.productId), l.qty).total, 0)
-    )
-    const num = `PD-${st.ordSeq}`
-    const id = `ord-${st.ordSeq}`
+  const recoverOrder: AppCtx['recoverOrder'] = commerceId => withOrderLock(() => {
+    const current = loadState()
+    if (!current.demo.online || !navigator.onLine) return { status: 'unavailable' }
+    const order = current.orders.find(o => o.id === current.pendingOrderIds[commerceId])
+    if (!order) return { status: 'unavailable' }
+    const pendingOrderIds = { ...current.pendingOrderIds }
+    delete pendingOrderIds[commerceId]
+    if (!persistOrderState({ ...current, pendingOrderIds })) return { status: 'unavailable' }
+    return { status: 'recovered', orderId: order.id, num: order.num }
+  })
+
+  const sendOrder: AppCtx['sendOrder'] = (commerceId, attemptId, revision) => withOrderLock(() => {
+    const current = loadState()
+    if (current.pendingOrderIds[commerceId]) return { status: 'pending' }
+    const previous = current.orders.find(o => o.attemptId === attemptId && o.commerceId === commerceId)
+    if (previous) return { status: 'recovered', orderId: previous.id, num: previous.num }
+
+    const cart = current.carts[commerceId] ?? []
+    const commerce = current.comercios.find(c => c.id === commerceId)
+    const currentProduct = (id: string) => {
+      const product = productById(id)
+      return {
+        ...product,
+        deal: current.priceOverrides[id] ?? product.deal,
+        out: current.outOverrides[id] ?? product.out,
+      }
+    }
+    const review = reviewOrder(commerce, cart, currentProduct, current.demo.online && navigator.onLine)
+    if (!review.canSend || review.revision !== revision) return { status: 'changed' }
+
+    const num = `PD-${String(current.ordSeq).padStart(5, '0')}`
+    const id = `ord-${current.ordSeq}`
     const nowTime = new Date().toLocaleTimeString('es-PA', { hour: 'numeric', minute: '2-digit' })
     const newOrder: Order = {
       id,
@@ -356,35 +428,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       commerceId,
       at: `Hoy, ${nowTime}`,
       status: 0,
-      lines: lines.map(l => ({ productId: l.productId, qty: l.qty })),
-      total,
+      lines: review.confirmedLines,
+      attemptId,
+      total: review.total,
       hist: [`Creado por ${SELLER.name} con su PIN`],
     }
 
-    const shouldDrop = st.demo.simulateNetDrop && !!clientKey
-    if (shouldDrop && clientKey) {
-      pendingOrdersByKey.current[clientKey] = { orderId: id, num }
-    }
-
-    setSt(prev => {
-      const nextCarts = { ...prev.carts }
-      const remainingOut = (prev.carts[commerceId] ?? []).filter(l => getProduct(l.productId).out)
-      if (remainingOut.length > 0) nextCarts[commerceId] = remainingOut
-      else delete nextCarts[commerceId]
-      return {
-        ...prev,
-        carts: nextCarts,
-        orders: [newOrder, ...prev.orders],
-        ordSeq: prev.ordSeq + 1,
-        demo: shouldDrop ? { ...prev.demo, simulateNetDrop: false } : prev.demo,
-      }
+    const shouldDrop = current.demo.simulateNetDrop
+    const carts = { ...current.carts }
+    if (review.unavailable.length) carts[commerceId] = review.unavailable
+    else delete carts[commerceId]
+    const saved = persistOrderState({
+      ...current,
+      carts,
+      orders: [newOrder, ...current.orders],
+      ordSeq: current.ordSeq + 1,
+      pinFails: 0,
+      pinLockedUntil: null,
+      pendingOrderIds: shouldDrop ? { ...current.pendingOrderIds, [commerceId]: id } : current.pendingOrderIds,
+      demo: shouldDrop ? { ...current.demo, simulateNetDrop: false } : current.demo,
     })
-
-    if (shouldDrop) {
-      return { orderId: id, num, alreadyExisted: false, networkDropped: true }
-    }
-    return { orderId: id, num, alreadyExisted: false }
-  }
+    if (!saved) return { status: 'unavailable' }
+    return shouldDrop ? { status: 'pending' } : { status: 'sent', orderId: id, num }
+  })
 
   const advanceOrderStatus = (orderId: string, nextStatus: OrderStatus) => {
     const nowHHMM = new Date().toLocaleTimeString('es-PA', {
@@ -453,16 +519,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return updated
   }
 
-  const createNewCommerce = (payload: {
-    nombre: string
-    ruc: string
-    dv: string
-    ciudad: string
-    contacto: string
-    wa: string
-    foto: boolean
-    isBranch?: boolean
-  }) => {
+  const createNewCommerce: AppCtx['createNewCommerce'] = payload => {
     const id = `c-${Date.now().toString(36)}`
     const c: Commerce = {
       id,
@@ -472,6 +529,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ruc: payload.ruc,
       dv: payload.dv,
       ciudad: payload.ciudad || 'Panamá',
+      razonSocial: payload.razonSocial || undefined,
+      tipoNegocio: payload.tipoNegocio,
+      direccion: payload.direccion || undefined,
       distanciaM: 25,
       gpsAccuracyM: st.demo.gpsAccuracyM,
       contacto: payload.contacto,
@@ -637,7 +697,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
 
   const reset = (startFlow: 'link' | 'unlockPin' | 'home' = 'unlockPin') => {
-    pendingOrdersByKey.current = {}
     setHideBottomNav(false)
     const base = initialPersisted()
     if (startFlow === 'link') {
@@ -656,11 +715,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         lang: st.lang,
         setLang: lang => setSt(p => ({ ...p, lang })),
         route,
+        catalogInStack: [...stack].reverse().find((r): r is Extract<Route, { name: 'catalog' }> => r.name === 'catalog'),
         tab,
         go,
         replace,
         back,
         goTab,
+        returnToCatalog,
         hideBottomNav,
         setHideBottomNav,
         linked: st.linked,
@@ -682,7 +743,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         activeCartIds,
         setCartQty,
         orders: st.orders,
+        pendingOrderIds: st.pendingOrderIds,
         sendOrder,
+        recoverOrder,
         advanceOrderStatus,
         cancelOrder,
         proposeExistingCommerce,
@@ -694,7 +757,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addCorrection,
         favorites: st.favorites,
         toggleFavorite,
-        demo: st.demo,
+        demo: { ...st.demo, online },
         setDemo: patch => setSt(p => ({ ...p, demo: { ...p.demo, ...patch } })),
         simulatePriceChange,
         simulateBecameOut,

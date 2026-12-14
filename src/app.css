@@ -777,36 +777,7 @@ svg.lucide { stroke-width: 2.1; }
   .big-act b { font-size: 26px; }
 }
 
-/* =========================================================
-   Capa visual v0.4 · paleta de Flux (revisión de José, 17 nov tarde)
-   La app que el tendero ya conoce: tarjeta navy con el saldo en amarillo e íconos verdes.
-   Sin azul rey, sin verde genérico, sin degradados ni barras de color a la izquierda.
-   Todo lo que muestra plata y la barra inferior van a 16 px como mínimo.
-   ========================================================= */
-:root {
-  --blue: #0b2545;  --blue-2: #13375f;  --blue-bg: #e9eef5;  --blue-ink: #0b2545;
-  --money: #00897b; --money-btn: #00897b; --money-bg: #e0f3f0;
-  --flux-green: #00c2a8; --flux-yellow: #F8CF34;
-  --key: #1c4a7a;   --key-2: #13375f;   --key-ac: #d64545; --key-del: #F8CF34; --key-plus: #00c2a8;
-  --lcd: #e6f2ee;   --lcd-ink: #0b2545;
-  --navy: #0b2545;
-
-  --bg: #ffffff;
-  --surface: #f4f5f7;
-  --surface-2: #f4f5f7;
-  --surface-3: #e5e8ee;
-  --line: #e5e8ee;
-  --line-strong: #cfd5df;
-  --ring: 0 0 0 1.5px #e5e8ee;
-  --sh-soft: 0 0 0 1.5px #e5e8ee;
-
-  --ink: #0f1b33;
-  --ink-2: #2b3650;
-  --ink-3: #5b6780;
-  --ink-4: #5b6780;
-  --green-text: #00897b;
-}
-body { background: #dfe4ec; }
+body { background: #e9ecf1; }
 .device-screen, .screen { background: var(--bg); }
 
 /* Cabecera y barra */
@@ -1196,7 +1167,7 @@ body { background: #dfe4ec; }
 .pc-tags { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; }
 .tag { font-size: 11px; font-weight: 800; line-height: 1.3; padding: 2px 7px; border-radius: 999px; }
 .tag.new { background: var(--money-bg); color: var(--money); }
-.tag.offer { background: var(--wait-bg); color: var(--wait-ink); }
+.tag.offer { background: var(--flux-yellow); color: var(--navy); }
 .tag.out { background: var(--surface-3); color: var(--ink-3); align-self: flex-start; width: fit-content; }
 .fav-btn { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: var(--ink-3); display: grid; place-items: center; box-shadow: var(--ring); }
 .fav-btn.on { color: var(--bad-ink); }
@@ -1468,8 +1439,8 @@ body:has(.earn-card) .demo-fab { display: none; }
 .qsc-label svg { color: #b45309; flex: 0 0 auto; }
 .qsc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .qsc button {
-  border: 2px solid #f0c94b;
-  background: #fffbeb;
+  border: 2px solid var(--line-strong);
+  background: var(--surface);
   border-radius: 14px;
   padding: 8px 4px;
   display: flex;
@@ -1485,8 +1456,8 @@ body:has(.earn-card) .demo-fab { display: none; }
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  background: var(--flux-yellow);
-  color: var(--navy);
+  background: var(--mint);
+  color: var(--green-text);
   font-size: 11.5px;
   font-weight: 900;
   padding: 3px 7px;
@@ -1500,7 +1471,7 @@ body:has(.earn-card) .demo-fab { display: none; }
   box-shadow: 0 4px 12px rgba(11, 37, 69, .2);
 }
 .qsc button.on .qsc-buy { color: #fff; }
-.qsc button.on .qsc-gift { background: var(--flux-yellow); color: var(--navy); }
+.qsc button.on .qsc-gift { background: var(--mint); color: var(--green-text); }
 
 .promo-reward {
   display: flex;
@@ -1516,18 +1487,20 @@ body:has(.earn-card) .demo-fab { display: none; }
 .promo-reward b { font-size: 14px; font-weight: 900; line-height: 1.2; }
 .promo-reward span { font-size: 12.5px; font-weight: 700; opacity: .9; }
 .promo-reward.is-ok {
-  background: var(--money-bg);
-  color: var(--money);
-  border: 1.5px solid rgba(19, 134, 69, .28);
+  background: var(--progress-ready-bg);
+  color: var(--progress-ready-ink);
+  border: 1.5px solid var(--green);
 }
 .promo-reward.is-pending {
-  background: #fffbeb;
-  color: #92400e;
-  border: 1.5px solid #f2d36b;
+  background: var(--progress-pending-bg);
+  color: var(--navy);
+  border: 1.5px solid var(--flux-blue);
 }
 
 .gift-seal {
-  border: 1px solid rgba(180, 125, 0, .28);
+  background: var(--mint);
+  color: var(--green-text);
+  border: 0;
   padding: 4px 8px;
   font-size: 12.5px;
 }
@@ -2026,16 +1999,16 @@ body:has(.earn-card) .demo-fab { display: none; }
   gap: 5px;
   padding: 8px 10px;
   border-radius: 12px;
-  background: var(--surface-2, #f3f6fa);
-  border: 1px solid var(--line, #e2e8f0);
+  background: var(--progress-pending-bg);
+  border: 1.5px solid var(--flux-blue);
 }
 .min-order-box.is-compact {
   padding: 6px 8px;
   gap: 4px;
 }
 .min-order-box.is-ready {
-  background: rgba(0, 194, 168, 0.1);
-  border-color: rgba(0, 194, 168, 0.35);
+  background: var(--progress-ready-bg);
+  border-color: var(--green);
 }
 .min-order-row {
   display: flex;
@@ -2052,7 +2025,7 @@ body:has(.earn-card) .demo-fab { display: none; }
   color: var(--ink);
 }
 .min-order-box.is-ready .min-order-tx {
-  color: var(--money, #00897b);
+  color: var(--progress-ready-ink);
 }
 .min-order-meta {
   font-variant-numeric: tabular-nums;
@@ -2068,11 +2041,11 @@ body:has(.earn-card) .demo-fab { display: none; }
 .min-order-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--navy, #0b2545);
+  background: var(--flux-blue);
   transition: width 0.25s ease;
 }
 .min-order-box.is-ready .min-order-fill {
-  background: var(--green, #00c2a8);
+  background: var(--green);
 }
 
 /* TP_CAR_11 Aviso de cambio de precio en línea */
@@ -2152,4 +2125,89 @@ body:has(.earn-card) .demo-fab { display: none; }
 .new-store-cta-arr {
   color: var(--navy);
   flex: 0 0 auto;
+}
+
+/* Catálogo del Marketplace y contexto estable de tienda. */
+.catalog-route { height: 100%; }
+.catalog-context { margin: 8px 16px 0; }
+.order-store-context {
+  padding: 9px 16px;
+  background: var(--blue-bg);
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: var(--w-bold);
+  overflow-wrap: anywhere;
+}
+.body.market .main-col { gap: 12px; }
+.catalog-search-row { display: flex; align-items: center; gap: var(--gap); }
+.catalog-search-row .search { flex: 1; min-width: 0; }
+.catalog-search-row .fav-btn {
+  flex: 0 0 var(--tap);
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: var(--ring);
+}
+.catalog-search-row .fav-btn.on { background: var(--navy); color: #fff; }
+.catalog-route .chips.four { gap: var(--gap); }
+.catalog-route .chips.four button { min-width: 0; min-height: 40px; padding: 0 7px; font-size: 14px; }
+.pc-unit { margin-inline-start: 4px; font-size: 12px; font-weight: var(--w-med); color: var(--ink-3); }
+.pc-price { overflow-wrap: anywhere; }
+.promo-card { border-radius: var(--r-card); }
+.promo-card .pc-add { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+.promo-card .fav-btn { width: 44px; height: 44px; }
+.catalog-cart-footer { padding: 8px 12px 10px; border-top: 0; }
+.catalog-cart-button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: var(--tap-main);
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--navy);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(3, 21, 122, .25);
+  text-align: start;
+}
+.catalog-cart-button:active { background: var(--navy-2); }
+.catalog-cart-button > svg { flex-shrink: 0; }
+.catalog-cart-button strong { font-size: 15px; }
+.catalog-cart-progress {
+  flex: 1 1 95px;
+  display: grid;
+  gap: 4px;
+  color: #cfeffb;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: var(--w-bold);
+}
+.catalog-cart-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .22);
+}
+.catalog-cart-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--flux-blue);
+}
+.catalog-cart-button.is-ready .catalog-cart-progress { color: #b9ece9; }
+.catalog-cart-button.is-ready .catalog-cart-track i { background: var(--green); }
+
+.sheet { border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+.search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.store-optional { border-top: 1px solid var(--line); }
+.store-optional summary { padding: 10px 0; cursor: pointer; color: var(--navy); font-weight: var(--w-bold); }
+.store-optional .field { margin-bottom: 10px; }
+@media (min-width: 1024px) {
+  .sheet-back .sheet { border-radius: var(--r-sheet); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .toast, .min-order-fill, .btn { animation: none; transition: none; }
 }
