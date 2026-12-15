@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B2545">
+  <title>Tomador de Pedidos · Comparador</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #0b2545;
+      background: #e9ecf1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px 24px;
+      flex-wrap: wrap;
+      padding: 12px max(16px, calc((100% - 980px) / 2));
+      background: #fff;
+      border-bottom: 1px solid #d8dfe8;
+    }
+    h1 { margin: 0; font-size: 21px; line-height: 1.2; }
+    .brand p { margin: 4px 0 0; color: #4e5d70; font-size: 14px; }
+    .view-controls {
+      display: flex;
+      gap: 3px;
+      max-width: 100%;
+      padding: 4px;
+      background: #edf1f6;
+      border-radius: 12px;
+    }
+    .view-controls button {
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #324762;
+      font: 650 14px/1.2 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .view-controls button:hover { background: #dfe7f0; }
+    .view-controls button[aria-pressed="true"] { color: white; background: #0b2545; }
+    .view-controls button:focus-visible { outline: 3px solid #6150e8; outline-offset: 2px; }
+    .screens {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 376px));
+      justify-content: center;
+      align-items: start;
+      gap: 24px;
+      padding: 14px 16px 24px;
+    }
+    .screens[data-view]:not([data-view="both"]) { grid-template-columns: minmax(0, 376px); }
+    .app-view { min-width: 0; }
+    .app-view h2 {
+      margin: 0 0 8px;
+      color: #334963;
+      font-size: 14px;
+      text-align: center;
+    }
+    .device {
+      overflow: hidden;
+      padding: 8px;
+      border-radius: 32px;
+      background: #131b2a;
+      box-shadow: 0 10px 24px rgba(11, 37, 69, .14);
+    }
+    iframe {
+      display: block;
+      width: 100%;
+      height: clamp(580px, calc(100dvh - 150px), 744px);
+      border: 0;
+      border-radius: 24px;
+      background: #fafaf8;
+    }
+    @media (max-width: 680px) {
+      .screens { grid-template-columns: minmax(0, 376px); }
+      .view-controls { width: 100%; }
+      .view-controls button { flex: 1; padding-inline: 6px; }
+      iframe { height: clamp(520px, calc(100dvh - 182px), 744px); }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <h1>Tomador de Pedidos</h1>
+      <p>App del vendedor</p>
+    </div>
+    <div class="view-controls" role="group" aria-label="Vista del comparador">
+      <button type="button" data-view="actual" aria-controls="actual" aria-pressed="false">Actual</button>
+      <button type="button" data-view="proposal" aria-controls="proposal" aria-pressed="false">Nueva propuesta</button>
+      <button type="button" data-view="both" aria-controls="actual proposal" aria-pressed="true">Lado a lado</button>
+    </div>
+  </header>
+  <main class="screens" data-view="both">
+    <section class="app-view" id="actual" aria-labelledby="actual-label">
+      <h2 id="actual-label">Actual</h2>
+      <div class="device"><iframe title="App del vendedor, versión actual"></iframe></div>
+    </section>
+    <section class="app-view" id="proposal" aria-labelledby="proposal-label">
+      <h2 id="proposal-label">Nueva propuesta</h2>
+      <div class="device"><iframe title="App del vendedor, nueva propuesta"></iframe></div>
+    </section>
+  </main>
+  <script>
+    const actual = document.getElementById('actual');
+    const proposal = document.getElementById('proposal');
+    const screens = document.querySelector('.screens');
+    const controls = [...document.querySelectorAll('.view-controls button')];
+
+    for (const control of controls) {
+      control.addEventListener('click', () => {
+        const view = control.dataset.view;
+        screens.dataset.view = view;
+        actual.hidden = view === 'proposal';
+        proposal.hidden = view === 'actual';
+        for (const button of controls) {
+          button.setAttribute('aria-pressed', String(button === control));
+        }
+      });
+    }
+
+    actual.querySelector('iframe').srcdoc = /* ACTUAL_HTML */;
+    proposal.querySelector('iframe').srcdoc = /* PROPOSAL_HTML */;
+  </script>
+</body>
+</html>
