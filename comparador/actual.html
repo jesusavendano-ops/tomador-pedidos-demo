@@ -298,11 +298,70 @@ const EST = {
 const ZH = {'Tu carrito':'购物车','Actividades':'活动','Ajustes':'设置','Mis pedidos':'我的订单','Avisos':'通知','Nuevo comercio':'新商户','Corregir un comercio':'修改商户','Mi Comercio':'我的商户','Soporte Flux':'Flux 支持','Cantidad':'数量','Total':'合计','Editar':'修改','Eliminar':'删除','Producto Agotado':'商品售罄','Cambiar':'更换','ARMANDO PARA':'正在为','¿Algo está mal en este comercio?':'这家商户的信息有误?','Confirmado por Vendedor':'销售员已确认','Hacer el pedido':'下单','Seguir comprando':'继续购物','Pedir':'下单','Inicio':'首页','Salir':'退出'};
 const t = s => S.v.lang === 'zh' && ZH[s] ? ZH[s] : s;
 
-function render(){
+const proposalScreens = {
+  vincular:'link', inicio:'home', elegir:'pick', nuevo:'newStore',
+  catalogo:'catalog', producto:'product', carrito:'cart', corregir:'report',
+  actividades:'orders', pedidos:'orders', avisos:'notices', ajustes:'settings',
+  micomercio:'settings', soporte:'settings', airtime:'settings'
+};
+const actualScreens = {
+  link:'vincular', linkWelcome:'vincular', setupPin:'elegir', home:'inicio',
+  pick:'elegir', newStore:'nuevo', catalog:'catalogo', product:'producto',
+  cart:'carrito', report:'corregir', orders:'pedidos', orderDetail:'pedidos',
+  notices:'avisos', settings:'ajustes'
+};
+const commerceScreens = ['catalogo', 'producto', 'carrito', 'corregir'];
+let lastComparisonRoute;
+
+function render(mirrored = false){
   const screen = document.getElementById('scr');
   screen.innerHTML = renderV();
-  if (S.v.modal) screen.querySelector('[data-focus]')?.focus();
+  if (S.v.modal && !mirrored) screen.querySelector('[data-focus]')?.focus();
+  if (!window.frameElement?.hasAttribute('data-comparison-app')) return;
+  const route = {name:proposalScreens[S.v.scr] || 'home'};
+  if (commerceScreens.includes(S.v.scr)) route.commerceId = S.v.com;
+  if (S.v.scr === 'producto') route.id = S.v.prod;
+  const key = JSON.stringify(route);
+  if (key === lastComparisonRoute) return;
+  lastComparisonRoute = key;
+  window.parent.postMessage({type:'comparison:route', route, mirrored}, '*');
 }
+
+window.addEventListener('message', event => {
+  if (!window.frameElement?.hasAttribute('data-comparison-app') || event.source !== window.parent ||
+      event.data?.type !== 'comparison:navigate') return;
+  const route = event.data.route;
+  let scr = route.name === 'unlockPin' ? (S.v.linked ? 'inicio' : 'vincular') : actualScreens[route.name];
+  if (!scr) return;
+  if ((commerceScreens.includes(scr) && !C(route.commerceId)) || (scr === 'producto' && !PX(route.id))) scr = 'elegir';
+  const sameScreen = S.v.scr === scr &&
+    (!commerceScreens.includes(scr) || S.v.com === route.commerceId) &&
+    (scr !== 'producto' || S.v.prod === route.id);
+  const wantsPin = route.name === 'setupPin';
+  if (sameScreen && (!wantsPin || S.v.modal === 'crearpin')) return;
+
+  const set = {};
+  if (commerceScreens.includes(scr)) set.com = route.commerceId;
+  if (scr === 'producto') {
+    set.prod = route.id;
+    set.editQ = (S.carts[set.com] || []).find(line => line.p === route.id)?.q ?? 1;
+  }
+  if (scr === 'nuevo') set.nuevo = newCommerceForm();
+  if (scr === 'corregir') set.corr = {tipo:null};
+  if (scr === 'catalogo') set.pq = '';
+  if (scr === 'elegir') set.q = '';
+  const clearHistory = scr === 'inicio' || scr === 'vincular';
+  const previous = S.v.hist.lastIndexOf(scr);
+  if (clearHistory) S.v.hist = [];
+  else if (previous >= 0) S.v.hist = S.v.hist.slice(0, previous);
+
+  go(scr, {
+    noPush: clearHistory || previous >= 0,
+    set,
+    modal: wantsPin || (scr === 'elegir' && route.name === 'pick' && !S.v.pin && !S.v.pinAsked) ? 'crearpin' : null,
+    mirrored:true
+  });
+});
 
 let toastT;
 function toast(msg){
@@ -315,7 +374,9 @@ function toast(msg){
 /* ---------- App del vendedor ---------- */
 function go(scr, opts = {}){
   if (!opts.noPush && S.v.scr !== scr) S.v.hist.push(S.v.scr);
-  Object.assign(S.v, opts.set || {}); S.v.scr = scr; S.v.modal = opts.modal || null; save(); render();
+  Object.assign(S.v, opts.set || {}); S.v.scr = scr; S.v.modal = opts.modal || null;
+  if (!opts.mirrored) save();
+  render(opts.mirrored);
   const b = document.querySelector('#scr .body'); if (b) b.scrollTop = 0;
 }
 function back(){ const p = S.v.hist.pop() || 'inicio'; S.v.scr = p; S.v.modal = null; save(); render(); }
@@ -420,7 +481,8 @@ function proponerExistente(){
   toast(c.estado === 'vinculado' ? 'Listo, ya puedes pedir para ' + c.nombre + '.' : 'Propuesto a AF CSA. Puedes armar el carrito mientras decide.');
 }
 
-function startNuevo(){ S.v.nuevo = {ruc:'', dv:'', paso:1, buscando:false, match:null, foto:false}; go('nuevo'); }
+function newCommerceForm(){ return {ruc:'', dv:'', paso:1, buscando:false, match:null, foto:false}; }
+function startNuevo(){ S.v.nuevo = newCommerceForm(); go('nuevo'); }
 function vNuevo(){
   const n = S.v.nuevo || {paso:1};
   let h = headV('Nuevo comercio', {noIcons:true}) + '<div class="body">' +

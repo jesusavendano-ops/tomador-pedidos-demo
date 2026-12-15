@@ -37,6 +37,14 @@ export type Route =
   | { name: 'notices' }
   | { name: 'settings' }
 
+function comparisonRouteKey(route: Route) {
+  return [
+    route.name,
+    'commerceId' in route ? route.commerceId : '',
+    'id' in route ? route.id : '',
+  ].join(':')
+}
+
 export type InviteState = 'valid' | 'used' | 'expired' | 'inactive'
 
 export interface DemoOpts {
@@ -293,6 +301,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const route = stack[stack.length - 1]
   const tab = tabOf(route)
+  const mirroredRoute = useRef<Route>()
+  const lastComparisonRoute = useRef<string>()
+
+  useEffect(() => {
+    if (!window.frameElement?.hasAttribute('data-comparison-app')) return
+
+    const navigateFromComparison = (event: MessageEvent<{ type: string; route: Route }>) => {
+      if (event.source !== window.parent || event.data?.type !== 'comparison:navigate') return
+      const requested = event.data.route
+      const missingCommerce = 'commerceId' in requested && !st.comercios.some(c => c.id === requested.commerceId)
+      const missingProduct = requested.name === 'product' && !PRODUCTS.some(p => p.id === requested.id)
+      const next: Route = missingCommerce || missingProduct ? { name: 'pick' } : requested
+
+      const key = comparisonRouteKey(next)
+      if (comparisonRouteKey(route) === key) return
+      mirroredRoute.current = next
+      setHideBottomNav(false)
+      setStack(current => {
+        if (next.name === 'home' || next.name === 'link') return [next]
+        const index = current.map(comparisonRouteKey).lastIndexOf(key)
+        return index >= 0 ? [...current.slice(0, index), next] : [...current, next]
+      })
+    }
+
+    window.addEventListener('message', navigateFromComparison)
+    return () => window.removeEventListener('message', navigateFromComparison)
+  }, [route, st.comercios])
+
+  useEffect(() => {
+    if (!window.frameElement?.hasAttribute('data-comparison-app')) return
+    const key = comparisonRouteKey(route)
+    const mirrored = mirroredRoute.current === route
+    mirroredRoute.current = undefined
+    if (key === lastComparisonRoute.current) return
+    lastComparisonRoute.current = key
+    window.parent.postMessage({ type: 'comparison:route', route, mirrored }, '*')
+  }, [route])
 
   const go = (r: Route) => setStack(s => [...s, r])
   const replace = (r: Route) => setStack(s => [...s.slice(0, -1), r])

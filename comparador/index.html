@@ -102,11 +102,11 @@
   <main class="screens" data-view="both">
     <section class="app-view" id="actual" aria-labelledby="actual-label">
       <h2 id="actual-label">Actual</h2>
-      <div class="device"><iframe title="App del vendedor, versión actual"></iframe></div>
+      <div class="device"><iframe data-comparison-app title="App del vendedor, versión actual"></iframe></div>
     </section>
     <section class="app-view" id="proposal" aria-labelledby="proposal-label">
       <h2 id="proposal-label">Nueva propuesta</h2>
-      <div class="device"><iframe title="App del vendedor, nueva propuesta"></iframe></div>
+      <div class="device"><iframe data-comparison-app title="App del vendedor, nueva propuesta"></iframe></div>
     </section>
   </main>
   <script>
@@ -114,6 +114,33 @@
     const proposal = document.getElementById('proposal');
     const screens = document.querySelector('.screens');
     const controls = [...document.querySelectorAll('.view-controls button')];
+    const frames = {
+      actual: actual.querySelector('iframe'),
+      proposal: proposal.querySelector('iframe'),
+    };
+    const routes = {};
+    let active = 'actual';
+
+    function syncFrom(side) {
+      if (!routes.actual || !routes.proposal) return;
+      const peer = side === 'actual' ? 'proposal' : 'actual';
+      frames[peer].contentWindow.postMessage({ type: 'comparison:navigate', route: routes[side] }, '*');
+    }
+
+    window.addEventListener('message', event => {
+      const side = Object.keys(frames).find(key => frames[key].contentWindow === event.source);
+      if (!side || event.data?.type !== 'comparison:route' || !event.data.route) return;
+      const ready = Boolean(routes.actual && routes.proposal);
+      routes[side] = event.data.route;
+      if (event.data.mirrored) return;
+      const view = screens.dataset.view;
+      if (view === 'both') {
+        if (ready) active = side;
+        syncFrom(active);
+      } else if (view === side) {
+        active = side;
+      }
+    });
 
     for (const control of controls) {
       control.addEventListener('click', () => {
@@ -124,11 +151,13 @@
         for (const button of controls) {
           button.setAttribute('aria-pressed', String(button === control));
         }
+        if (view === 'both') syncFrom(active);
+        else active = view;
       });
     }
 
-    actual.querySelector('iframe').srcdoc = /* ACTUAL_HTML */;
-    proposal.querySelector('iframe').srcdoc = /* PROPOSAL_HTML */;
+    frames.actual.srcdoc = /* ACTUAL_HTML */;
+    frames.proposal.srcdoc = /* PROPOSAL_HTML */;
   </script>
 </body>
 </html>
