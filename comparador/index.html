@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0B2545">
   <title>Tomador de Pedidos · Comparador</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&amp;family=Noto+Sans+SC:wght@400;500;700&amp;display=swap">
   <style>
     :root {
       color-scheme: light;
@@ -13,6 +14,7 @@
       background: #e9ecf1;
       --actual-width: 360px;
       --proposal-width: 380px;
+      --review-width: 320px;
     }
     * { box-sizing: border-box; }
     body { margin: 0; }
@@ -60,6 +62,8 @@
     }
     .screens[data-view="actual"] { grid-template-columns: minmax(0, var(--actual-width)); }
     .screens[data-view="proposal"] { grid-template-columns: minmax(0, var(--proposal-width)); }
+    .review-panel { grid-column: 2; width: 100%; max-width: var(--review-width); justify-self: center; }
+    .screens[data-view="proposal"] .review-panel { grid-column: 1; }
     .app-view { min-width: 0; width: 100%; justify-self: center; }
     #actual {
       max-width: var(--actual-width);
@@ -75,6 +79,7 @@
       margin: 0 0 8px;
       color: #334963;
       font-size: 14px;
+      line-height: 20px;
       text-align: center;
     }
     .device {
@@ -92,8 +97,21 @@
       border-radius: 30px;
       background: #fafaf8;
     }
+    @media (min-width: 740px) {
+      .screens[data-view="proposal"] {
+        grid-template-columns: var(--proposal-width) minmax(280px, var(--review-width));
+      }
+      .screens[data-view="proposal"] .review-panel { grid-column: 2; margin-top: 28px; }
+    }
+    @media (min-width: 1120px) {
+      .screens[data-view="both"] {
+        grid-template-columns: var(--actual-width) var(--proposal-width) minmax(280px, var(--review-width));
+      }
+      .screens[data-view="both"] .review-panel { grid-column: 3; margin-top: 28px; }
+    }
     @media (max-width: 680px) {
       .screens { grid-template-columns: minmax(0, var(--proposal-width)); }
+      .review-panel { grid-column: 1; }
       .view-controls { width: 100%; }
       .view-controls button { flex: 1; padding-inline: 6px; }
       .device { padding: 8px; border-radius: 32px; }
@@ -112,8 +130,8 @@
     </div>
     <div class="view-controls" role="group" aria-label="Vista del comparador">
       <button type="button" data-view="actual" aria-controls="actual" aria-pressed="false">Actual</button>
-      <button type="button" data-view="proposal" aria-controls="proposal" aria-pressed="false">Nueva propuesta</button>
-      <button type="button" data-view="both" aria-controls="actual proposal" aria-pressed="true">Lado a lado</button>
+      <button type="button" data-view="proposal" aria-controls="proposal proposal-review" aria-pressed="false">Nueva propuesta</button>
+      <button type="button" data-view="both" aria-controls="actual proposal proposal-review" aria-pressed="true">Lado a lado</button>
     </div>
   </header>
   <main class="screens" data-view="both">
@@ -123,12 +141,14 @@
     </section>
     <section class="app-view" id="proposal" aria-labelledby="proposal-label">
       <h2 id="proposal-label">Nueva propuesta</h2>
-      <div class="device"><iframe data-comparison-app title="App del vendedor, nueva propuesta"></iframe></div>
+      <div class="device"><iframe data-comparison-app data-review-target="proposal-review" title="App del vendedor, nueva propuesta"></iframe></div>
     </section>
+    <div class="review-panel" id="proposal-review"></div>
   </main>
   <script>
     const actual = document.getElementById('actual');
     const proposal = document.getElementById('proposal');
+    const review = document.getElementById('proposal-review');
     const screens = document.querySelector('.screens');
     const controls = [...document.querySelectorAll('.view-controls button')];
     const frames = {
@@ -165,6 +185,7 @@
         screens.dataset.view = view;
         actual.hidden = view === 'proposal';
         proposal.hidden = view === 'actual';
+        review.hidden = view === 'actual';
         for (const button of controls) {
           button.setAttribute('aria-pressed', String(button === control));
         }

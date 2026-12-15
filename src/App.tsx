@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { AppProvider, useApp, type InviteState } from './store'
 import { BottomNav, Toast } from './components/ui'
@@ -8,6 +9,21 @@ import { CatalogScreen, ProductScreen } from './screens/catalog'
 import { CartScreen, OrderDetailScreen, OrdersScreen } from './screens/orders'
 import { NoticesScreen, SettingsScreen } from './screens/account'
 import { INVITE_CODE, type OrderStatus } from './data'
+import reviewStyles from './review.css?inline'
+import tokenStyles from './tokens.css?inline'
+
+const embeddedReviewStyles = tokenStyles.replace(/:root\b/g, ':host') + `
+  :host { font-family: var(--font); color: var(--ink); line-height: 1.45; }
+  *, *::before, *::after { box-sizing: border-box; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .muted { color: var(--ink-3); }
+` + reviewStyles + `
+  .demo { width: 100%; }
+  .demo fieldset { min-inline-size: 0; }
+  .opt select { max-width: 65%; }
+`
 
 function Router() {
   const { route, catalogInStack } = useApp()
@@ -302,6 +318,15 @@ function DemoPanel({ onClose }: { onClose?: () => void }) {
 function Shell() {
   const { route, hideBottomNav } = useApp()
   const [panel, setPanel] = useState(false)
+  const [reviewRoot, setReviewRoot] = useState<ShadowRoot | null>(null)
+  const frame = window.frameElement
+  const reviewTarget = frame?.getAttribute('data-review-target')
+
+  useEffect(() => {
+    if (!reviewTarget) return
+    const host = frame?.ownerDocument.getElementById(reviewTarget)
+    if (host) setReviewRoot(host.shadowRoot ?? host.attachShadow({ mode: 'open' }))
+  }, [frame, reviewTarget])
   const isAuthScreen =
     route.name === 'link' ||
     route.name === 'linkWelcome' ||
@@ -326,23 +351,31 @@ function Shell() {
         <p className="device-cap">Mi Flux · Tomador de Pedidos (AF CSA)</p>
       </div>
 
-      <div className="demo-desktop">
-        <DemoPanel />
-      </div>
-
-      <button
-        type="button"
-        className="demo-fab"
-        onClick={() => setPanel(true)}
-        aria-label="Opciones de demo"
-      >
-        <SlidersHorizontal size={20} />
-      </button>
-
-      {panel && (
-        <div className="demo-sheet" onClick={e => e.target === e.currentTarget && setPanel(false)}>
-          <DemoPanel onClose={() => setPanel(false)} />
-        </div>
+      {reviewTarget ? reviewRoot && createPortal(
+        <>
+          <style>{embeddedReviewStyles}</style>
+          <DemoPanel />
+        </>,
+        reviewRoot,
+      ) : (
+        <>
+          <div className="demo-desktop">
+            <DemoPanel />
+          </div>
+          <button
+            type="button"
+            className="demo-fab"
+            onClick={() => setPanel(true)}
+            aria-label="Opciones de demo"
+          >
+            <SlidersHorizontal size={20} />
+          </button>
+          {panel && (
+            <div className="demo-sheet" onClick={e => e.target === e.currentTarget && setPanel(false)}>
+              <DemoPanel onClose={() => setPanel(false)} />
+            </div>
+          )}
+        </>
       )}
     </div>
   )

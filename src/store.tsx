@@ -301,7 +301,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const route = stack[stack.length - 1]
   const tab = tabOf(route)
-  const mirroredRoute = useRef<Route>()
+  const localComparisonRoute = useRef<Route>()
   const lastComparisonRoute = useRef<string>()
 
   useEffect(() => {
@@ -316,7 +316,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const key = comparisonRouteKey(next)
       if (comparisonRouteKey(route) === key) return
-      mirroredRoute.current = next
+      localComparisonRoute.current = next
       setHideBottomNav(false)
       setStack(current => {
         if (next.name === 'home' || next.name === 'link') return [next]
@@ -332,8 +332,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!window.frameElement?.hasAttribute('data-comparison-app')) return
     const key = comparisonRouteKey(route)
-    const mirrored = mirroredRoute.current === route
-    mirroredRoute.current = undefined
+    const mirrored = localComparisonRoute.current === route
+    localComparisonRoute.current = undefined
     if (key === lastComparisonRoute.current) return
     lastComparisonRoute.current = key
     window.parent.postMessage({ type: 'comparison:route', route, mirrored }, '*')
@@ -712,23 +712,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     showToast(dict(st.lang).expiredCartNotice)
   }
 
+  const setReviewRoute = (next: Route) => {
+    localComparisonRoute.current = next
+    setStack([next])
+  }
+
   const jumpToFlow = (flow: 'link' | 'setupPin' | 'unlockPin' | 'home') => {
     setHideBottomNav(false)
     if (flow === 'link') {
       setSt(prev => ({ ...prev, linked: false, pin: null, pinFails: 0, pinLockedUntil: null }))
-      setStack([{ name: 'link' }])
     } else if (flow === 'setupPin') {
       setSt(prev => ({ ...prev, linked: true, pin: null, pinFails: 0, pinLockedUntil: null }))
-      setStack([{ name: 'setupPin' }])
-    } else if (flow === 'unlockPin') {
-      setSt(prev => ({
-        ...prev,
-        linked: true,
-        pin: prev.pin ?? '1234',
-        pinFails: 0,
-        pinLockedUntil: null,
-      }))
-      setStack([{ name: 'unlockPin' }])
     } else {
       setSt(prev => ({
         ...prev,
@@ -737,8 +731,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         pinFails: 0,
         pinLockedUntil: null,
       }))
-      setStack([{ name: 'home' }])
     }
+    setReviewRoute({ name: flow })
   }
 
   const reset = (startFlow: 'link' | 'unlockPin' | 'home' = 'unlockPin') => {
@@ -749,7 +743,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       base.pin = null
     }
     setSt(base)
-    setStack([{ name: startFlow }])
+    setReviewRoute({ name: startFlow })
   }
 
   return (

@@ -1,0 +1,14 @@
+.demo { width: 320px; background: #fff; border-radius: 20px; padding: 18px; box-shadow: var(--sh-mid); font-size: 14px; display: flex; flex-direction: column; gap: 12px; }
+.demo-hd { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+.demo-note { color: var(--ink-3); font-size: 13px; }
+.demo fieldset { border: 1px solid var(--line-strong); border-radius: 14px; padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.demo legend { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); padding: 0 4px; }
+.opt { display: flex; gap: 10px; align-items: center; padding: 5px 0; cursor: pointer; }
+.opt > span { flex: 1; display: flex; flex-direction: column; }
+.opt small { color: var(--ink-3); font-size: 12.5px; }
+.opt input { width: 18px; height: 18px; accent-color: var(--navy); }
+.opt select { font: inherit; border: 1px solid var(--line-strong); border-radius: 10px; padding: 6px 8px; background: #fff; }
+.demo-row { display: flex; gap: 6px; }
+.demo-row button, .demo-reset { flex: 1; border: 1px solid var(--line-strong); background: var(--surface-2); border-radius: 999px; padding: 8px 10px; font-size: 13px; }
+.demo-row button.demo-reset { background: var(--navy); color: #fff; border: 0; min-height: 44px; font-weight: 500; }
+.demo-row button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
