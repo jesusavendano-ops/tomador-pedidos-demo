@@ -11,6 +11,8 @@
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       color: #0b2545;
       background: #e9ecf1;
+      --actual-width: 360px;
+      --proposal-width: 380px;
     }
     * { box-sizing: border-box; }
     body { margin: 0; }
@@ -50,14 +52,25 @@
     .view-controls button:focus-visible { outline: 3px solid #6150e8; outline-offset: 2px; }
     .screens {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 376px));
+      grid-template-columns: minmax(0, var(--actual-width)) minmax(0, var(--proposal-width));
       justify-content: center;
       align-items: start;
       gap: 24px;
       padding: 14px 16px 24px;
     }
-    .screens[data-view]:not([data-view="both"]) { grid-template-columns: minmax(0, 376px); }
-    .app-view { min-width: 0; }
+    .screens[data-view="actual"] { grid-template-columns: minmax(0, var(--actual-width)); }
+    .screens[data-view="proposal"] { grid-template-columns: minmax(0, var(--proposal-width)); }
+    .app-view { min-width: 0; width: 100%; justify-self: center; }
+    #actual {
+      max-width: var(--actual-width);
+      --screen-height: 740px;
+      --device-radius: 38px;
+    }
+    #proposal {
+      max-width: var(--proposal-width);
+      --screen-height: 744px;
+      --device-radius: 40px;
+    }
     .app-view h2 {
       margin: 0 0 8px;
       color: #334963;
@@ -66,24 +79,28 @@
     }
     .device {
       overflow: hidden;
-      padding: 8px;
-      border-radius: 32px;
+      padding: 10px;
+      border-radius: var(--device-radius);
       background: #131b2a;
       box-shadow: 0 10px 24px rgba(11, 37, 69, .14);
     }
     iframe {
       display: block;
       width: 100%;
-      height: clamp(580px, calc(100dvh - 150px), 744px);
+      height: var(--screen-height);
       border: 0;
-      border-radius: 24px;
+      border-radius: 30px;
       background: #fafaf8;
     }
     @media (max-width: 680px) {
-      .screens { grid-template-columns: minmax(0, 376px); }
+      .screens { grid-template-columns: minmax(0, var(--proposal-width)); }
       .view-controls { width: 100%; }
       .view-controls button { flex: 1; padding-inline: 6px; }
-      iframe { height: clamp(520px, calc(100dvh - 182px), 744px); }
+      .device { padding: 8px; border-radius: 32px; }
+      iframe {
+        height: clamp(520px, calc(100dvh - 182px), var(--screen-height));
+        border-radius: 24px;
+      }
     }
   </style>
 </head>
